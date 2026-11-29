@@ -8,7 +8,7 @@
 
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 export type EaselType = '2' | '3' | '4';
-export type Style = 'full' | 'equal' | 'gallery';
+export type Style = 'full' | 'equal' | 'gallery' | 'gallery-portrait';
 
 /**
  * Papiers : taille réelle. Les feuilles vendues « 24 × 30 » chez Adox ou
@@ -54,6 +54,7 @@ export const STYLES: { id: Style; label: string }[] = [
   { id: 'full', label: 'Sans recadrer' },
   { id: 'equal', label: 'Marges égales' },
   { id: 'gallery', label: 'Galerie' },
+  { id: 'gallery-portrait', label: 'Galerie portrait' },
 ];
 
 export const EASELS: { id: EaselType; label: string }[] = [
@@ -83,8 +84,6 @@ export interface Settings {
   style: Style;
   /** Marge des lames gauche et droite. */
   margin: number;
-  /** Galerie : photo en hauteur (la marge plus large passe sur le côté). */
-  vertical: boolean;
   easel: EaselType;
   /** Marges fixes d'un margeur 2 lames. */
   fix2: number;
@@ -109,7 +108,6 @@ export const DEFAULTS: Settings = {
   negative: '24x36',
   style: 'full',
   margin: 1,
-  vertical: false,
   easel: '3',
   fix2: 1,
   fixMin: 0.5,
@@ -138,7 +136,6 @@ export interface Result {
   negative: (typeof NEGATIVES)[number];
   paper: (typeof PAPERS)[number];
   style: Style;
-  vertical: boolean;
   easel: EaselType;
   /** Margeur à poser tourné d'un quart de tour, et de quel côté va le côté fixe. */
   rotated: boolean;
@@ -148,6 +145,12 @@ export interface Result {
 
 export type Outcome = Result | { error: string };
 
+/** Côté vu de devant d'un côté du margeur tourné, côté fixe à droite ou à gauche. */
+const TURNED: Record<'right' | 'left', Record<Side, Side>> = {
+  right: { top: 'right', right: 'bottom', bottom: 'left', left: 'top' },
+  left: { top: 'left', left: 'bottom', bottom: 'right', right: 'top' },
+};
+
 export function compute(s: Settings): Outcome {
   const paper = byId(PAPERS, s.paper);
   const neg = byId(NEGATIVES, s.negative);
@@ -155,17 +158,24 @@ export function compute(s: Settings): Outcome {
   const H = paper.short;
   const r = neg.long / neg.short;
   const m = Math.max(s.easel === '2' ? s.fix2 : s.margin, MIN);
-  // Galerie : la marge plus large va en bas, ou sur le côté pour une photo en hauteur.
-  const kx = s.style === 'gallery' && s.vertical ? GALLERY : 1;
-  const ky = s.style === 'gallery' && !s.vertical ? GALLERY : 1;
+  // Galerie : une marge 1,5 fois plus large sous la photo, en bas du tirage
+  // vu de devant ; en portrait (photo prise en hauteur, tirage tourné), à
+  // droite. Margeur tourné, ce côté vu de devant est un autre côté du margeur.
+  const k: Record<Side, number> = { top: 1, bottom: 1, left: 1, right: 1 };
+  if (s.style === 'gallery' || s.style === 'gallery-portrait') {
+    const viewSide: Side = s.style === 'gallery' ? 'bottom' : 'right';
+    const turned = neg.portrait ? TURNED[s.turn === 'left' ? 'left' : 'right'] : undefined;
+    const side = turned ? (Object.keys(turned) as Side[]).find((e) => turned[e] === viewSide)! : viewSide;
+    k[side] = GALLERY;
+  }
   // Seule la marge de côté est imposée ; sans recadrage, haut et bas peuvent
   // descendre jusqu'au minimum physique.
   const fv = s.style === 'equal' ? m : MIN;
   // Le côté fixe d'un 3 lames ne descend pas sous son minimum.
   const [fixMin, fixMax] = fixedRange(s);
   const topFloor = s.easel === '3' ? Math.max(fv, fixMin) : fv;
-  const aw = W - m * (1 + kx);
-  const ah = H - topFloor - fv * ky;
+  const aw = W - m * (k.left + k.right);
+  const ah = H - topFloor * k.top - fv * k.bottom;
   if (!(aw > 1 && ah > 1)) return { error: 'Marge trop grande pour cette feuille.' };
 
   let img: { w: number; h: number };
@@ -180,13 +190,20 @@ export function compute(s: Settings): Outcome {
 
   const fw = W - img.w;
   const fh = H - img.h;
-  const margins = { left: r1(fw / (1 + kx)), right: 0, top: r1(fh / (1 + ky)), bottom: 0 };
+  const margins = {
+    left: r1((fw * k.left) / (k.left + k.right)),
+    right: 0,
+    top: r1((fh * k.top) / (k.top + k.bottom)),
+    bottom: 0,
+  };
   margins.right = r1(fw - margins.left);
   margins.bottom = r1(fh - margins.top);
 
   const hints: string[] = [];
-  if (s.easel !== '2' && s.style !== 'equal' && margins.left > m + 0.05) {
-    hints.push(`Ici c'est la hauteur de la feuille qui limite l'image : les marges de côté passent à ${cm(margins.left)} cm.`);
+  if (s.easel !== '2' && s.style !== 'equal' && Math.min(margins.left, margins.right) > m + 0.05) {
+    hints.push(
+      `Ici c'est la hauteur de la feuille qui limite l'image : les marges de côté passent à ${cm(Math.min(margins.left, margins.right))} cm.`,
+    );
   }
   const fixed: Result['fixed'] = s.easel === '3' ? { top: true } : s.easel === '2' ? { top: true, left: true } : {};
   if (s.easel === '3' && margins.top > fixMax) {
@@ -220,7 +237,6 @@ export function compute(s: Settings): Outcome {
     negative: neg,
     paper,
     style: s.style,
-    vertical: s.vertical,
     easel: s.easel,
     rotated: neg.portrait,
     turn: s.turn === 'left' ? 'left' : 'right',
@@ -322,11 +338,6 @@ export function mini(res: Outcome, size: number): string {
   );
 }
 
-/** Côté vu de devant d'un côté du margeur tourné, côté fixe à droite ou à gauche. */
-const TURNED: Record<'right' | 'left', Record<Side, Side>> = {
-  right: { top: 'right', right: 'bottom', bottom: 'left', left: 'top' },
-  left: { top: 'left', left: 'bottom', bottom: 'right', right: 'top' },
-};
 
 /**
  * Schéma à l'échelle, vu de devant l'agrandisseur : feuille, image, lames

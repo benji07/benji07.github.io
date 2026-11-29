@@ -54,10 +54,6 @@ import { DEFAULTS, EASELS, ENLARGERS, NEGATIVES, negativeThumb, PAPERS, paperThu
     <div class="m-crop">
       <p class="label-s m-label" id="m-style-label">Cadrage</p>
       <div class="styles" id="m-styles" role="group" aria-labelledby="m-style-label"></div>
-      <div class="m-seg" id="m-vertical" hidden>
-        <button type="button" data-v="0">Photo en largeur</button>
-        <button type="button" data-v="1">en hauteur</button>
-      </div>
     </div>
 
     <div class="m-todo">
@@ -214,7 +210,7 @@ import { DEFAULTS, EASELS, ENLARGERS, NEGATIVES, negativeThumb, PAPERS, paperThu
 
   .styles {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 6px;
   }
 
@@ -236,6 +232,10 @@ import { DEFAULTS, EASELS, ENLARGERS, NEGATIVES, negativeThumb, PAPERS, paperThu
     font-size: 14px;
     font-weight: 500;
     color: var(--fg);
+  }
+
+  .styles :global(.style > span:not(.mini)) {
+    white-space: nowrap;
   }
 
   .styles :global(em) {
@@ -725,7 +725,6 @@ import { DEFAULTS, EASELS, ENLARGERS, NEGATIVES, negativeThumb, PAPERS, paperThu
     if (EASELS.some((e) => e.id === stored.easel)) state.easel = stored.easel!;
     if (typeof stored.margin === 'number' && stored.margin >= MIN && stored.margin <= 15) state.margin = stored.margin;
     if (typeof stored.fix2 === 'number' && stored.fix2 >= MIN && stored.fix2 <= 15) state.fix2 = stored.fix2;
-    if (typeof stored.vertical === 'boolean') state.vertical = stored.vertical;
     if (stored.turn === 'left' || stored.turn === 'right') state.turn = stored.turn;
     if (ENLARGERS.some((e) => e.id === stored.enlarger)) state.enlarger = stored.enlarger!;
     for (const k of ['fixMin', 'fixMax'] as const) {
@@ -783,12 +782,9 @@ import { DEFAULTS, EASELS, ENLARGERS, NEGATIVES, negativeThumb, PAPERS, paperThu
     $('m-styles').innerHTML = STYLES.map((st) => {
       const r = compute({ ...state, style: st.id });
       const ok = !('error' in r);
-      const sub = !ok ? '' : st.id === 'gallery' ? 'bas plus large' : `${ratioName(r)} · ${r.lost >= 1 ? `−${r.lost} %` : 'entier'}`;
+      const sub = !ok ? '' : st.id === 'gallery' ? 'grande marge en bas' : st.id === 'gallery-portrait' ? 'grande marge à droite' : `${ratioName(r)} · ${r.lost >= 1 ? `−${r.lost} %` : 'entier'}`;
       return `<button type="button" class="pick style" data-id="${st.id}" aria-pressed="${state.style === st.id}"><span class="mini">${mini(r, 76)}</span><strong>${st.label}</strong><span>${ok ? (r.rotated ? `${cm(r.img.h)} × ${cm(r.img.w)}` : `${cm(r.img.w)} × ${cm(r.img.h)}`) : '–'}</span><em>${sub}</em></button>`;
     }).join('');
-    const vertical = $('m-vertical');
-    vertical.hidden = state.style !== 'gallery';
-    pressed(vertical, 'button', (b) => (b.dataset.v === '1') === state.vertical);
 
     const res = compute(state);
     const turn = $('m-turn');
@@ -845,10 +841,6 @@ import { DEFAULTS, EASELS, ENLARGERS, NEGATIVES, negativeThumb, PAPERS, paperThu
   $('m-styles').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('.pick');
     if (b) (state.style = b.dataset.id as Settings['style']), render();
-  });
-  $('m-vertical').addEventListener('click', (e) => {
-    const b = (e.target as Element).closest<HTMLElement>('button');
-    if (b) (state.vertical = b.dataset.v === '1'), render();
   });
   easel.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-easel]');
