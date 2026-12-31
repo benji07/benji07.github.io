@@ -1,0 +1,594 @@
+---
+// Générateur de wrapped argentique. Volontairement absent du menu : la page
+// se partage par son adresse, /wrapped/.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPage } from '../lib/content';
+import { FILM_SUGGESTIONS, MAX_CAMERAS, MAX_FILMS } from '../lib/wrapped/data';
+import '../styles/labo.css';
+
+const page = await getPage('wrapped');
+const lists = [
+  { id: 'films', title: 'Pellicules', hint: 'La marque en premier, puis le nombre utilisé.', placeholder: 'Kodak Gold 200', item: 'Pellicule' },
+  { id: 'cameras', title: 'Appareils', hint: `Avec le nombre de pellicules. Les ${MAX_CAMERAS} premiers sont affichés.`, placeholder: 'Canon A-1', item: 'Appareil' },
+];
+---
+
+<BaseLayout title={page.title} description={page.description}>
+  <main class="labo">
+    <header class="labo__head">
+      <h1 class="title title--m">{page.title}</h1>
+      <div class="prose"><page.Content /></div>
+    </header>
+
+    <noscript><p class="hint">Cette page a besoin de JavaScript pour dessiner les images.</p></noscript>
+
+    <div class="tool">
+      <form class="tool__form" id="wrapped-form" autocomplete="off">
+        <div class="field">
+          <label class="field__label" for="wrapped-year">Année</label>
+          <select class="input" id="wrapped-year"></select>
+        </div>
+
+        {
+          lists.map((list) => (
+            <fieldset class="field" data-list={list.id}>
+              <legend class="field__label">{list.title}</legend>
+              <p class="note">{list.hint}</p>
+              <ul class="rows" role="list" />
+              <template>
+                <li class="row">
+                  <input
+                    class="input row__name"
+                    type="text"
+                    maxlength="60"
+                    placeholder={list.placeholder}
+                    aria-label={list.item}
+                    list={list.id === 'films' ? 'wrapped-suggestions' : undefined}
+                  />
+                  <input class="input row__count" type="number" inputmode="numeric" min="1" max="9999" value="1" aria-label="Nombre de pellicules" />
+                  <button class="row__remove" type="button" aria-label="Retirer la ligne">×</button>
+                </li>
+              </template>
+            </fieldset>
+          ))
+        }
+        <datalist id="wrapped-suggestions">
+          {FILM_SUGGESTIONS.map((film) => <option value={film} />)}
+        </datalist>
+
+        <div class="totals">
+          <div class="field">
+            <label class="field__label" for="wrapped-total">Total de pellicules</label>
+            <input class="input" id="wrapped-total" type="number" inputmode="numeric" min="1" max="9999" />
+          </div>
+          <div class="field">
+            <label class="field__label" for="wrapped-ongoing">Dont en cours</label>
+            <input class="input" id="wrapped-ongoing" type="number" inputmode="numeric" min="0" max="9999" placeholder="0" />
+          </div>
+        </div>
+        <p class="note">Sans total saisi, les pellicules de la liste sont additionnées.</p>
+
+        <button class="clear" id="wrapped-clear" type="button" hidden>Tout effacer</button>
+      </form>
+
+      <section class="tool__result" aria-label="Images">
+        <fieldset class="field">
+          <legend class="field__label">Format</legend>
+          <div class="seg">
+            <label><input type="radio" name="format" value="story" form="wrapped-form" checked /><span>Story 9:16</span></label>
+            <label><input type="radio" name="format" value="publication" form="wrapped-form" /><span>Post 4:5</span></label>
+          </div>
+        </fieldset>
+
+        <p class="hint" id="wrapped-status" role="status" hidden></p>
+        <ul class="screens" id="wrapped-screens" role="list"></ul>
+        <template id="wrapped-screen">
+          <li class="screen">
+            <img alt="" />
+            <div class="swatches" role="group" aria-label="Fond"></div>
+            <button class="screen__save" type="button">Télécharger</button>
+          </li>
+        </template>
+        <template id="wrapped-picker">
+          <label class="picker" title="Choisir une couleur">
+            <input type="color" aria-label="Choisir une couleur" />
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m2 22 1-1h3l9-9M3 21v-3l9-9M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z" />
+            </svg>
+          </label>
+        </template>
+
+        <button class="button button--solid save" id="wrapped-save" type="button" disabled>Télécharger les images</button>
+        <p class="note">« Les plus utilisées » montre jusqu'à {MAX_FILMS} pellicules, à partir de 2 exemplaires.</p>
+      </section>
+    </div>
+  </main>
+</BaseLayout>
+
+<style is:global>
+  /* Archivo, bloquée à sa largeur maximale : le canvas ne sait pas la régler
+     dans tous les navigateurs. Sert seulement aux images. */
+  @font-face {
+    font-family: 'Archivo Wide';
+    font-weight: 100 900;
+    font-stretch: 125%;
+    src: url('@fontsource-variable/archivo/files/archivo-latin-ext-wdth-normal.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+  }
+
+  @font-face {
+    font-family: 'Archivo Wide';
+    font-weight: 100 900;
+    font-stretch: 125%;
+    src: url('@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+  }
+</style>
+
+<style>
+  /* Des noms longs à saisir : plus de place que dans les outils du labo. */
+  .tool__form {
+    flex-basis: 400px;
+  }
+
+  .note {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .rows {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px 36px;
+    gap: 8px;
+  }
+
+  /* 16px au moins : en dessous, iOS zoome sur le champ. */
+  .row .input {
+    width: 100%;
+    font-size: 16px;
+  }
+
+  .row__name {
+    font-family: var(--font-sans);
+  }
+
+  .input::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+
+  .row__remove,
+  .clear,
+  .screen__save {
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    cursor: pointer;
+  }
+
+  .row__remove {
+    font-size: 20px;
+  }
+
+  /* La ligne vide, toujours présente en fin de liste, ne se retire pas. */
+  .row:last-child .row__remove {
+    visibility: hidden;
+  }
+
+  .row__remove:hover,
+  .clear:hover,
+  .screen__save:hover {
+    color: var(--fg);
+  }
+
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .totals .input {
+    width: 100%;
+  }
+
+  .clear {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0;
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .screens {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 16px;
+  }
+
+  .screen {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .screen img {
+    width: 100%;
+    background: #141211;
+  }
+
+  /* Créés par le script : hors de la portée des styles de la page. */
+  .swatches {
+    display: flex;
+    justify-content: center;
+    margin-top: 4px;
+  }
+
+  .swatches :global(button),
+  .swatches :global(.picker) {
+    flex: 0 1 40px;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .swatches :global(button)::before,
+  .swatches :global(.picker--on)::before {
+    content: '';
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--swatch);
+  }
+
+  .swatches :global([aria-pressed='true'])::before,
+  .swatches :global(.picker--on)::before {
+    outline: 2px solid var(--fg);
+    outline-offset: 3px;
+  }
+
+  /* Le champ couvre la pastille : c'est lui qui ouvre le sélecteur. */
+  .swatches :global(.picker) {
+    position: relative;
+  }
+
+  .swatches :global(.picker:hover) {
+    color: var(--fg);
+  }
+
+  .swatches :global(.picker input) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .swatches :global(.picker:focus-within) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .swatches :global(.picker--on svg) {
+    display: none;
+  }
+
+  .screen__save {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .save {
+    align-self: flex-start;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* Les images restent visibles à côté d'une longue liste. */
+  @media (min-width: 1100px) {
+    .tool__result {
+      position: sticky;
+      top: 24px;
+    }
+  }
+
+  /* Sur mobile, les images défilent de côté. */
+  @media (max-width: 640px) {
+    .screens {
+      display: flex;
+      gap: 12px;
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--gutter);
+    }
+
+    .screen {
+      flex: 0 0 62%;
+      scroll-snap-align: start;
+    }
+
+    .save {
+      align-self: stretch;
+    }
+  }
+</style>
+
+<script>
+  import { load, save } from '../lib/labo/store';
+  import { buildScreens, describe, EXAMPLE, mergeRows, sum, type Background, type Row, type Screen, type WrappedData } from '../lib/wrapped/data';
+  import { drawScreen, FORMATS, loadFonts, type Format } from '../lib/wrapped/draw';
+  import { saveFiles } from '../lib/wrapped/export';
+  import { THEMES, themeOf } from '../lib/wrapped/themes';
+
+  const KEY = 'wrapped';
+  const FIRST_YEAR = 1990;
+
+  const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+  const form = $<HTMLFormElement>('#wrapped-form');
+  const yearSelect = $<HTMLSelectElement>('#wrapped-year');
+  const totalInput = $<HTMLInputElement>('#wrapped-total');
+  const ongoingInput = $<HTMLInputElement>('#wrapped-ongoing');
+  const clearButton = $<HTMLButtonElement>('#wrapped-clear');
+  const status = $('#wrapped-status');
+  const screenList = $('#wrapped-screens');
+  const screenTemplate = $<HTMLTemplateElement>('#wrapped-screen');
+  const pickerTemplate = $<HTMLTemplateElement>('#wrapped-picker');
+  const saveButton = $<HTMLButtonElement>('#wrapped-save');
+
+  /* ---------- formulaire ---------- */
+
+  const today = new Date();
+  // En janvier et février, on fait encore le bilan de l'année passée.
+  const defaultYear = today.getFullYear() - (today.getMonth() < 2 ? 1 : 0);
+  for (let year = today.getFullYear(); year >= FIRST_YEAR; year--) yearSelect.add(new Option(String(year)));
+
+  const wholeNumber = (input: HTMLInputElement) => {
+    const value = Math.floor(input.valueAsNumber);
+    return value >= 0 ? value : undefined;
+  };
+
+  /** Une liste « nom, nombre » qui garde toujours une ligne vide à la fin. */
+  function rowList(id: string) {
+    const field = $(`[data-list="${id}"]`);
+    const list = field.querySelector<HTMLElement>('.rows')!;
+    const template = field.querySelector('template')!;
+    const nameOf = (row: Element) => row.querySelector<HTMLInputElement>('.row__name')!;
+    const countOf = (row: Element) => row.querySelector<HTMLInputElement>('.row__count')!;
+
+    function add(row?: Row) {
+      const item = (template.content.cloneNode(true) as DocumentFragment).firstElementChild!;
+      if (row) {
+        nameOf(item).value = row.name;
+        countOf(item).value = String(row.count);
+      }
+      list.append(item);
+    }
+
+    function ensureBlank() {
+      const last = list.lastElementChild;
+      if (!last || nameOf(last).value.trim()) add();
+    }
+
+    list.addEventListener('input', ensureBlank);
+    list.addEventListener('click', (event) => {
+      const row = (event.target as Element).closest('.row__remove')?.closest('.row');
+      if (!row) return;
+      const next = row.nextElementSibling;
+      row.remove();
+      ensureBlank();
+      nameOf(next ?? list.lastElementChild!).focus();
+      update();
+    });
+    // Entrée passe à la ligne suivante.
+    list.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+      event.preventDefault();
+      const next = event.target.closest('.row')!.nextElementSibling;
+      if (next) nameOf(next).focus();
+    });
+
+    return {
+      read: (): Row[] => [...list.children].map((row) => ({ name: nameOf(row).value, count: wholeNumber(countOf(row)) ?? 0 })),
+      fill(rows: Row[]) {
+        list.replaceChildren();
+        rows.forEach(add);
+        ensureBlank();
+      },
+    };
+  }
+
+  const films = rowList('films');
+  const cameras = rowList('cameras');
+
+  let backgrounds: NonNullable<WrappedData['backgrounds']> = {};
+
+  function fill(data: Partial<WrappedData>) {
+    backgrounds = { ...data.backgrounds };
+    const rows = (value: unknown) =>
+      Array.isArray(value) ? value.filter((row) => typeof row?.name === 'string' && row.name.trim()) : [];
+    yearSelect.value = String(data.year ?? defaultYear);
+    if (!yearSelect.value) yearSelect.value = String(defaultYear);
+    films.fill(rows(data.films));
+    cameras.fill(rows(data.cameras));
+    totalInput.value = data.total ? String(data.total) : '';
+    ongoingInput.value = data.ongoing ? String(data.ongoing) : '';
+  }
+
+  const read = (): WrappedData => ({
+    backgrounds,
+    year: Number(yearSelect.value),
+    films: films.read(),
+    cameras: cameras.read(),
+    total: wholeNumber(totalInput) || undefined,
+    ongoing: wholeNumber(ongoingInput) || undefined,
+  });
+
+  /* ---------- aperçus : ce sont les images exportées ---------- */
+
+  interface Preview {
+    key: string;
+    file: File;
+    url: string;
+  }
+
+  let previews: Preview[] = [];
+  let latest = 0;
+  let timer: number | undefined;
+  let year = defaultYear;
+
+  const currentFormat = () => new FormData(form).get('format') as Format;
+
+  function setStatus(text: string) {
+    status.hidden = !text;
+    status.textContent = text;
+  }
+
+  /** Un bouton par fond, de la couleur de sa lumière, puis une couleur libre. */
+  function showSwatches(group: HTMLElement, id: Screen['id']) {
+    const choose = (background: Background) => {
+      backgrounds[id] = background;
+      showSwatches(group, id);
+      update();
+    };
+
+    if (group.dataset.screen !== id) {
+      group.dataset.screen = id;
+      const swatches = THEMES[id].map((theme, variant) => {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.setAttribute('aria-label', `Fond ${variant + 1}`);
+        swatch.style.setProperty('--swatch', theme.recipe.colors[3]);
+        swatch.addEventListener('click', () => choose({ variant }));
+        return swatch;
+      });
+      const picker = (pickerTemplate.content.cloneNode(true) as DocumentFragment).firstElementChild!;
+      const input = picker.querySelector('input')!;
+      input.value = backgrounds[id]?.color ?? themeOf(id, backgrounds[id]).recipe.colors[3];
+      // Garde la disposition des lumières du dernier fond choisi. Le clic
+      // reprend la couleur déjà réglée, sans attendre un changement.
+      const pick = () => choose({ variant: backgrounds[id]?.variant ?? 0, color: input.value });
+      input.addEventListener('click', pick);
+      input.addEventListener('input', pick);
+      group.replaceChildren(...swatches, picker);
+    }
+
+    const { variant = 0, color } = backgrounds[id] ?? {};
+    group.querySelectorAll('button').forEach((swatch, i) => swatch.setAttribute('aria-pressed', String(!color && i === variant)));
+    const picker = group.querySelector<HTMLElement>('.picker')!;
+    picker.classList.toggle('picker--on', Boolean(color));
+    if (color) picker.style.setProperty('--swatch', color);
+  }
+
+  function show(screens: Screen[], format: Format, isExample: boolean) {
+    const { width, height } = FORMATS[format];
+    while (screenList.children.length > screens.length) screenList.lastElementChild!.remove();
+    while (screenList.children.length < screens.length) screenList.append(screenTemplate.content.cloneNode(true));
+    [...screenList.children].forEach((item, i) => {
+      const image = item.querySelector('img')!;
+      Object.assign(image, { width, height, alt: describe(screens[i]) });
+      if (image.src !== previews[i].url) image.src = previews[i].url;
+      showSwatches(item.querySelector('.swatches')!, screens[i].id);
+      const button = item.querySelector<HTMLButtonElement>('.screen__save')!;
+      button.hidden = isExample;
+      button.setAttribute('aria-label', `Télécharger l'image « ${describe(screens[i])} »`);
+    });
+    saveButton.disabled = isExample;
+    saveButton.textContent = screens.length > 1 ? `Télécharger les ${screens.length} images` : "Télécharger l'image";
+  }
+
+  async function render(data: WrappedData, isExample: boolean) {
+    const run = ++latest;
+    const format = currentFormat();
+    const screens = buildScreens(data);
+    try {
+      await loadFonts(screens.map(describe).join(' '));
+      const next: Preview[] = [];
+      for (const [i, screen] of screens.entries()) {
+        const background = data.backgrounds?.[screen.id];
+        const key = `${format} ${i} ${JSON.stringify([background, screen])}`;
+        let preview = previews.find((known) => known.key === key);
+        if (!preview) {
+          const blob = await drawScreen(screen, format, background);
+          // Une saisie plus récente a relancé le dessin.
+          if (run !== latest) return next.forEach((made) => previews.includes(made) || URL.revokeObjectURL(made.url));
+          const name = `wrapped-${data.year}-${format}-${String(i + 1).padStart(2, '0')}-${screen.id}.jpg`;
+          const file = new File([blob], name, { type: 'image/jpeg' });
+          preview = { key, file, url: URL.createObjectURL(blob) };
+        }
+        next.push(preview);
+      }
+      if (run !== latest) return;
+      const old = previews.filter((preview) => !next.includes(preview));
+      previews = next;
+      year = data.year;
+      show(screens, format, isExample);
+      old.forEach((preview) => URL.revokeObjectURL(preview.url));
+      setStatus(isExample ? "Ces images sont un exemple. Elles prennent tes chiffres dès que tu remplis une ligne." : '');
+    } catch (error) {
+      if (run !== latest) return;
+      console.error(error);
+      setStatus("Ton navigateur n'a pas réussi à dessiner les images. Essaie avec une version récente de Safari, Chrome ou Firefox.");
+    }
+  }
+
+  function update() {
+    const data = read();
+    const isEmpty = !data.total && !mergeRows(data.films).length && !mergeRows(data.cameras).length;
+    save(KEY, { ...data, films: data.films.filter((row) => row.name.trim()), cameras: data.cameras.filter((row) => row.name.trim()) });
+    totalInput.placeholder = String(sum(mergeRows(data.films)) || '');
+    clearButton.hidden = isEmpty;
+    // Les images affichées ne correspondent plus à la saisie.
+    saveButton.disabled = true;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => render(isEmpty ? { ...EXAMPLE, year: data.year, backgrounds: data.backgrounds } : data, isEmpty), 200);
+  }
+
+  screenList.addEventListener('click', (event) => {
+    const item = (event.target as Element).closest('.screen__save')?.closest('.screen');
+    if (item) saveFiles([previews[[...screenList.children].indexOf(item)].file], '');
+  });
+  saveButton.addEventListener('click', () => {
+    saveFiles(previews.map((preview) => preview.file), `wrapped-${year}-${currentFormat()}.zip`);
+  });
+  clearButton.addEventListener('click', () => {
+    if (!confirm('Effacer toute ta saisie ?')) return;
+    fill({ year: Number(yearSelect.value), backgrounds });
+    update();
+  });
+
+  // Les boutons de format sont hors du formulaire dans la page, mais liés à lui.
+  document.querySelectorAll('input[name="format"]').forEach((input) => input.addEventListener('change', update));
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (event) => event.preventDefault());
+
+  fill(load<WrappedData>(KEY) ?? {});
+  update();
+</script>
