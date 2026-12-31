@@ -87,7 +87,11 @@ const lists = [
             <img alt="" />
             <div class="settings">
               <button class="settings__color" type="button" aria-expanded="false">Couleur</button>
-              <button class="settings__layout" type="button"></button>
+              <button class="settings__layout" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 7h3.5c2 0 3 1 4 2.5l3 5c1 1.5 2 2.5 4 2.5H21M3 17h3.5c2 0 3-1 4-2.5l3-5c1-1.5 2-2.5 4-2.5H21M18 4l3 3-3 3M18 14l3 3-3 3" />
+                </svg>
+              </button>
             </div>
             <input class="hue" type="range" min="0" max="360" aria-label="Couleur" hidden />
             <button class="screen__save" type="button">Télécharger</button>
@@ -264,11 +268,14 @@ const lists = [
     border-color: var(--fg);
   }
 
-  /* Dessinée par le script : hors de la portée des styles de la page. */
-  .settings__layout :global(svg) {
-    width: 18px;
-    height: 32px;
-    display: block;
+  .settings__layout svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   /* touch-action : régler ne doit pas faire défiler les images. */
@@ -354,7 +361,7 @@ const lists = [
   import { buildScreens, describe, EXAMPLE, mergeRows, sum, type Background, type Row, type Screen, type WrappedData } from '../lib/wrapped/data';
   import { drawScreen, FORMATS, loadFonts, type Format } from '../lib/wrapped/draw';
   import { saveFiles } from '../lib/wrapped/export';
-  import { defaultHue, hueColor, layoutCount, layoutIcon } from '../lib/wrapped/themes';
+  import { defaultHue, hueColor, layoutCount } from '../lib/wrapped/themes';
 
   const KEY = 'wrapped';
   const FIRST_YEAR = 1990;
@@ -518,7 +525,6 @@ const lists = [
     slider.style.setProperty('--track', HUES);
     colorButton.setAttribute('aria-expanded', String(openScreen === id));
     (item as HTMLElement).style.setProperty('--hue', hueColor(hue));
-    layoutButton.innerHTML = layoutIcon(id, layout);
     layoutButton.setAttribute('aria-label', `Changer la disposition (${layout + 1} sur ${count})`);
   }
 

@@ -91,19 +91,6 @@ const LAYOUTS: Record<Screen['id'], Layout[]> = {
 
 export const layoutCount = (id: Screen['id']) => LAYOUTS[id].length;
 
-/** Une disposition en miniature : le cadre et la place de ses lumières. */
-export function layoutIcon(id: Screen['id'], layout: number): string {
-  const { sun: disc, lights = [] } = LAYOUTS[id][layout] ?? LAYOUTS[id][0];
-  // Les lumières sont grossies : à cette taille, on ne verrait que leur bord.
-  const spots = disc ? [{ x: disc.x, y: disc.y, rx: disc.radius, ry: disc.radius, angle: 0 }] : lights.map((spot) => ({ ...spot, rx: spot.rx * 1.35, ry: spot.ry * 1.35 }));
-  const shapes = spots.map(({ x, y, rx, ry, angle = 0 }) => {
-    const [cx, cy] = [Math.round(x * 1080), Math.round(y * 1920)];
-    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${angle} ${cx} ${cy})"/>`;
-  });
-  return `<svg viewBox="0 0 1080 1920" fill="currentColor" aria-hidden="true">${shapes.join('')}` +
-    '<rect x="40" y="40" width="1000" height="1840" fill="none" stroke="currentColor" stroke-width="80"/></svg>';
-}
-
 /** Clarté maximale de la lumière : au-delà, le texte ne se lit plus. */
 const LIGHTEST = 0.76;
 /** Sur la couverture, l'année est posée sur le disque : il reste plus sombre. */
