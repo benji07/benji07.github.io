@@ -13,15 +13,15 @@ export interface WrappedData {
   total?: number;
   /** Pellicules encore dans un appareil. */
   ongoing?: number;
-  /** Fond choisi pour chaque écran ; à défaut, le premier. */
+  /** Réglages du fond de chaque écran. */
   backgrounds?: Partial<Record<Screen['id'], Background>>;
 }
 
 export interface Background {
-  /** Numéro de la disposition des lumières. */
-  variant?: number;
-  /** Couleur libre (#rrggbb), à la place de celles de la variante. */
-  color?: string;
+  /** Numéro de la disposition des lumières ; à défaut, la première. */
+  layout?: number;
+  /** Teinte libre, de 0 à 360 ; à défaut, la palette d'origine. */
+  hue?: number;
 }
 
 export interface Brand {

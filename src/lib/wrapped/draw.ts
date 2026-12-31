@@ -147,6 +147,17 @@ function drawList(frame: Frame, title: string, rows: Row[]): void {
   for (let i = 0; i <= rows.length; i++) ctx.fillRect(MARGIN, listTop + i * rowHeight, width, 2);
 }
 
+/** Coupe une liste en `count` suites, celles dont le coût est le plus bas. */
+function split<T>(list: T[], count: number, cost: (parts: T[][]) => number): T[][] {
+  if (count === 1) return [list];
+  let best: T[][] = [];
+  for (let i = 1; i <= list.length - count + 1; i++) {
+    const parts = [list.slice(0, i), ...split(list.slice(i), count - 1, cost)];
+    if (!best.length || cost(parts) < cost(best)) best = parts;
+  }
+  return best;
+}
+
 function drawEmulsions(frame: Frame, total: number, brands: Brand[]): void {
   const { ctx, format } = frame;
   const story = format === 'story';
@@ -169,36 +180,52 @@ function drawEmulsions(frame: Frame, total: number, brands: Brand[]): void {
     ? { top: 570, bottom: 1690, title: 50, titleLine: 62, film: 40, filmLine: 51, gap: 20 }
     : { top: 300, bottom: 1310, title: 46, titleLine: 56, film: 37, filmLine: 46, gap: 16 };
 
-  // Les marques se lisent de haut en bas, puis dans la seconde colonne : la
-  // coupure retenue est celle qui donne les colonnes les plus courtes.
   const heightOf = (list: Brand[]) =>
     list.reduce((height, brand) => height + m.titleLine + brand.films.length * m.filmLine + m.gap, 0);
-  const tallest = (cut: number) => Math.max(heightOf(brands.slice(0, cut)), heightOf(brands.slice(cut)));
-  let cut = brands.length;
-  for (let i = brands.length - 1; i > 0; i--) if (tallest(i) <= tallest(cut)) cut = i;
-  const columns = brands.length === 1 ? [brands] : [brands.slice(0, cut), brands.slice(cut)];
-
-  // Agrandit une liste courte, réduit une liste longue, sans déborder.
-  const gutter = 48;
-  const widths = columns.map((list) =>
+  const widthOfColumn = (list: Brand[]) =>
     Math.max(
       ...list.map((brand) => widthOf(ctx, brand.name, m.title, BOLD)),
       ...list.flatMap((brand) => brand.films.map((film) => widthOf(ctx, film, m.film, MEDIUM))),
-    ));
-  const room = W - MARGIN - 60 - gutter * (columns.length - 1);
-  const scale = Math.min(
-    1.35,
-    room / widths.reduce((total, width) => total + width, 0),
-    ...columns.map((list) => (m.bottom - m.top) / heightOf(list)),
-  );
+    );
+  const right = W - 60;
+
+  // Les marques se lisent de haut en bas, puis dans la colonne suivante : la
+  // répartition retenue est celle qui donne les colonnes les plus courtes.
+  // L'échelle agrandit une liste courte et réduit une liste longue.
+  const arrange = (count: number) => {
+    const columns = split(brands, count, (lists) => Math.max(...lists.map(heightOf)));
+    const widths = columns.map(widthOfColumn);
+    const left = count > 2 ? 60 : MARGIN;
+    const gutter = count > 2 ? 36 : 48;
+    const room = right - left - gutter * (count - 1);
+    const scale = Math.min(
+      1.35,
+      room / widths.reduce((total, width) => total + width, 0),
+      ...columns.map((list) => (m.bottom - m.top) / heightOf(list)),
+    );
+    return { columns, widths, left, gutter, scale };
+  };
+
+  // Une troisième colonne seulement si le texte y gagne nettement en taille.
+  let arrangement = arrange(Math.min(2, brands.length));
+  if (brands.length > 2) {
+    const three = arrange(3);
+    if (three.scale > arrangement.scale * 1.1) arrangement = three;
+  }
+  const { columns, widths, left, gutter, scale } = arrangement;
 
   const align = columns.length === 1 ? 'center' : 'left';
   let lefts = [W / 2];
   if (columns.length === 2) {
     // La seconde colonne part du milieu, décalée si l'une des deux est large.
-    const nearest = MARGIN + widths[0] * scale + gutter;
-    const farthest = W - 60 - widths[1] * scale;
-    lefts = [MARGIN, Math.max(nearest, Math.min(W / 2, farthest))];
+    const nearest = left + widths[0] * scale + gutter;
+    const farthest = right - widths[1] * scale;
+    lefts = [left, Math.max(nearest, Math.min(W / 2, farthest))];
+  } else if (columns.length === 3) {
+    // Même espace entre les trois colonnes.
+    const [first, second, third] = widths.map((width) => width * scale);
+    const space = (right - left - first - second - third) / 2;
+    lefts = [left, left + first + space, right - third];
   }
 
   glowing(frame, 12, (layer) => {
