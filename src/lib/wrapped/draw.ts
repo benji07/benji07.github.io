@@ -1,9 +1,9 @@
 // Dessine un écran du wrapped dans un canvas de 1080 px de large.
 // Les mesures (px) sont celles de la maquette d'origine.
 
-import type { Brand, Row, Screen } from './data';
+import type { Background, Brand, Row, Screen } from './data';
 import { renderLumiere } from './lumiere';
-import { THEMES, type Theme } from './themes';
+import { themeOf, type Theme } from './themes';
 
 export const FORMATS = {
   story: { width: 1080, height: 1920 },
@@ -220,11 +220,12 @@ function drawEmulsions(frame: Frame, total: number, brands: Brand[]): void {
 /* ---------- fond ---------- */
 
 // Le dernier fond de chaque écran est gardé : la saisie ne change que le texte.
-const backgrounds = new Map<Screen['id'], { theme: Theme; format: Format; canvas: HTMLCanvasElement }>();
+const backgrounds = new Map<Screen['id'], { key: string; canvas: HTMLCanvasElement }>();
 
 function background(id: Screen['id'], theme: Theme, format: Format): HTMLCanvasElement {
+  const key = JSON.stringify([format, theme.recipe]);
   const known = backgrounds.get(id);
-  if (known?.theme === theme && known.format === format) return known.canvas;
+  if (known?.key === key) return known.canvas;
   const { width, height } = FORMATS[format];
   const canvas = newCanvas(width, height);
   const { sun } = theme.recipe;
@@ -233,14 +234,14 @@ function background(id: Screen['id'], theme: Theme, format: Format): HTMLCanvasE
     ? { ...theme.recipe, sun: { ...sun, y: (sun.y * FORMATS.story.height - 300) / height } }
     : theme.recipe;
   renderLumiere(canvas, recipe);
-  backgrounds.set(id, { theme, format, canvas });
+  backgrounds.set(id, { key, canvas });
   return canvas;
 }
 
 /** Dessine l'écran sur l'un de ses fonds et renvoie le JPEG à publier. */
-export function drawScreen(screen: Screen, format: Format, variant = 0): Promise<Blob> {
+export function drawScreen(screen: Screen, format: Format, choice?: Background): Promise<Blob> {
   const { width, height } = FORMATS[format];
-  const theme = THEMES[screen.id][variant] ?? THEMES[screen.id][0];
+  const theme = themeOf(screen.id, choice);
   const canvas = newCanvas(width, height);
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(background(screen.id, theme, format), 0, 0);

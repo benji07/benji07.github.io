@@ -2,7 +2,8 @@
 // celle de la maquette d'origine. Une ou deux grandes lumières, jamais de
 // motif répété, et le centre du cadre laissé sombre sous le texte.
 
-import type { Screen } from './data';
+import { parseHex, toHex } from './color';
+import type { Background, Screen } from './data';
 import type { Light, Recipe } from './lumiere';
 
 export interface Theme {
@@ -88,3 +89,29 @@ export const THEMES: Record<Screen['id'], Theme[]> = {
     lit('bleu', light(540, 2160, 1300, 380, 0, 1.1)),
   ],
 };
+
+/** La couleur choisie donne la lumière ; les autres nuances s'en déduisent. */
+function customTheme(base: Theme, color: string): Theme {
+  const { l, c, h } = parseHex(color);
+  const isCover = Boolean(base.recipe.sun);
+  // Bornée : trop sombre, il n'y a plus de lumière ; trop claire, plus de texte.
+  const main = Math.min(isCover ? 0.7 : 0.82, Math.max(0.55, l));
+  const shade = (lightness: number, chroma: number) => toHex({ l: lightness, c: c * chroma, h });
+  const colors = [
+    shade(0.18, 0.04), shade(0.28, 0.4), shade(main - 0.18, 0.95),
+    shade(main, 1), shade((main + 1) / 2, 0.55), shade(0.96, 0.15),
+  ];
+  return {
+    // Sur la couverture, l'année est posée sur le disque : pas de nuance claire.
+    recipe: { ...base.recipe, colors: isCover ? colors.slice(0, 4) : colors },
+    color: toHex({ l: 0.9, c: Math.min(c, 0.13), h }),
+    glow: `${shade(0.65, 1)}bf`,
+    line: WHITE_LINE,
+  };
+}
+
+/** Couleurs et lumières d'un écran, selon le fond choisi. */
+export function themeOf(id: Screen['id'], { variant = 0, color }: Background = {}): Theme {
+  const base = THEMES[id][variant] ?? THEMES[id][0];
+  return color && /^#[0-9a-f]{6}$/i.test(color) ? customTheme(base, color) : base;
+}
