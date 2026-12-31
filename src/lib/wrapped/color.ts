@@ -6,7 +6,7 @@ export interface Oklch {
   l: number;
   /** Saturation, 0 à 0,32 environ. */
   c: number;
-  /** Teinte, en radians. */
+  /** Teinte, en degrés. */
   h: number;
 }
 
@@ -20,12 +20,12 @@ export function parseHex(hex: string): Oklch {
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
   const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(A, B), h: Math.atan2(B, A) };
+  return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 };
 }
 
 function toRgb({ l, c, h }: Oklch): number[] {
-  const A = c * Math.cos(h);
-  const B = c * Math.sin(h);
+  const A = c * Math.cos((h * Math.PI) / 180);
+  const B = c * Math.sin((h * Math.PI) / 180);
   const L = (l + 0.3963377774 * A + 0.2158037573 * B) ** 3;
   const M = (l - 0.1055613458 * A - 0.0638541728 * B) ** 3;
   const S = (l - 0.0894841775 * A - 1.291485548 * B) ** 3;
@@ -36,11 +36,21 @@ function toRgb({ l, c, h }: Oklch): number[] {
   ];
 }
 
+const fits = (color: Oklch) => toRgb(color).every((v) => v > -0.0005 && v < 1.0005);
+
+/** La couleur la plus vive de cette teinte, entre deux clartés. */
+export function vividest(h: number, lightest: number): Oklch {
+  let best: Oklch = { l: lightest, c: 0, h };
+  for (let l = 0.58; l <= lightest + 0.001; l += 0.02) {
+    while (fits({ l, c: best.c + 0.004, h })) best = { l, c: best.c + 0.004, h };
+  }
+  return best;
+}
+
 /** Au format #rrggbb ; une couleur trop vive pour l'écran est désaturée. */
 export function toHex(color: Oklch): string {
   let { c } = color;
-  const fits = () => toRgb({ ...color, c }).every((v) => v > -0.0005 && v < 1.0005);
-  while (c > 0 && !fits()) c = Math.max(0, c - 0.004);
+  while (c > 0 && !fits({ ...color, c })) c = Math.max(0, c - 0.004);
   return `#${toRgb({ ...color, c })
     .map((v) => Math.round(toGamma(Math.min(1, Math.max(0, v))) * 255).toString(16).padStart(2, '0'))
     .join('')}`;

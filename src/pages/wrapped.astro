@@ -85,19 +85,11 @@ const lists = [
         <template id="wrapped-screen">
           <li class="screen">
             <img alt="" />
-            <div class="swatches" role="group" aria-label="Fond"></div>
+            <label class="hue">Couleur<input type="range" min="0" max="360" /></label>
+            <button class="layout" type="button"></button>
             <button class="screen__save" type="button">Télécharger</button>
           </li>
         </template>
-        <template id="wrapped-picker">
-          <label class="picker" title="Choisir une couleur">
-            <input type="color" aria-label="Choisir une couleur" />
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m2 22 1-1h3l9-9M3 21v-3l9-9M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z" />
-            </svg>
-          </label>
-        </template>
-
         <button class="button button--solid save" id="wrapped-save" type="button" disabled>Télécharger les images</button>
         <p class="note">« Les plus utilisées » montre jusqu'à {MAX_FILMS} pellicules, à partir de 2 exemplaires.</p>
       </section>
@@ -231,67 +223,58 @@ const lists = [
     background: #141211;
   }
 
-  /* Créés par le script : hors de la portée des styles de la page. */
-  .swatches {
-    display: flex;
-    justify-content: center;
-    margin-top: 4px;
+  .hue {
+    margin-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--muted);
   }
 
-  .swatches :global(button),
-  .swatches :global(.picker) {
-    flex: 0 1 40px;
-    min-width: 0;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    display: grid;
-    place-items: center;
+  /* touch-action : régler ne doit pas faire défiler les images. */
+  .hue input {
+    display: block;
+    width: 100%;
+    height: 40px;
+    margin: 0;
+    appearance: none;
+    background: linear-gradient(to right, var(--track)) center / 100% 10px no-repeat;
+    touch-action: none;
     cursor: pointer;
   }
 
-  .swatches :global(button)::before,
-  .swatches :global(.picker--on)::before {
-    content: '';
+  .hue input::-webkit-slider-thumb {
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    border: 3px solid var(--bg);
+    border-radius: 50%;
+    background: var(--thumb);
+    box-shadow: 0 0 0 1px var(--fg);
+  }
+
+  .hue input::-moz-range-thumb {
     width: 20px;
     height: 20px;
+    border: 3px solid var(--bg);
     border-radius: 50%;
-    background: var(--swatch);
+    background: var(--thumb);
+    box-shadow: 0 0 0 1px var(--fg);
   }
 
-  .swatches :global([aria-pressed='true'])::before,
-  .swatches :global(.picker--on)::before {
-    outline: 2px solid var(--fg);
-    outline-offset: 3px;
-  }
-
-  /* Le champ couvre la pastille : c'est lui qui ouvre le sélecteur. */
-  .swatches :global(.picker) {
-    position: relative;
-  }
-
-  .swatches :global(.picker:hover) {
+  .layout {
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 0;
+    border: 1px solid var(--field-line);
+    background: none;
     color: var(--fg);
-  }
-
-  .swatches :global(.picker input) {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
+    font-family: var(--font-mono);
+    font-size: 13px;
     cursor: pointer;
   }
 
-  .swatches :global(.picker:focus-within) {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-
-  .swatches :global(.picker--on svg) {
-    display: none;
+  .layout:hover {
+    background: var(--soft);
   }
 
   .screen__save {
@@ -346,7 +329,7 @@ const lists = [
   import { buildScreens, describe, EXAMPLE, mergeRows, sum, type Background, type Row, type Screen, type WrappedData } from '../lib/wrapped/data';
   import { drawScreen, FORMATS, loadFonts, type Format } from '../lib/wrapped/draw';
   import { saveFiles } from '../lib/wrapped/export';
-  import { THEMES, themeOf } from '../lib/wrapped/themes';
+  import { defaultHue, hueColor, layoutCount } from '../lib/wrapped/themes';
 
   const KEY = 'wrapped';
   const FIRST_YEAR = 1990;
@@ -360,7 +343,6 @@ const lists = [
   const status = $('#wrapped-status');
   const screenList = $('#wrapped-screens');
   const screenTemplate = $<HTMLTemplateElement>('#wrapped-screen');
-  const pickerTemplate = $<HTMLTemplateElement>('#wrapped-picker');
   const saveButton = $<HTMLButtonElement>('#wrapped-save');
 
   /* ---------- formulaire ---------- */
@@ -460,8 +442,10 @@ const lists = [
   }
 
   let previews: Preview[] = [];
-  let latest = 0;
   let timer: number | undefined;
+  let isDrawing = false;
+  /** La saisie a changé depuis le dernier dessin. */
+  let isStale = false;
   let year = defaultYear;
 
   const currentFormat = () => new FormData(form).get('format') as Format;
@@ -471,40 +455,31 @@ const lists = [
     status.textContent = text;
   }
 
-  /** Un bouton par fond, de la couleur de sa lumière, puis une couleur libre. */
-  function showSwatches(group: HTMLElement, id: Screen['id']) {
-    const choose = (background: Background) => {
-      backgrounds[id] = background;
-      showSwatches(group, id);
+  const HUES = Array.from({ length: 25 }, (_, i) => hueColor(i * 15)).join(', ');
+
+  /** Réglages du fond, sous l'image : sa couleur et la place des lumières. */
+  function showSettings(item: Element, id: Screen['id']) {
+    const slider = item.querySelector<HTMLInputElement>('.hue input')!;
+    const button = item.querySelector<HTMLButtonElement>('.layout')!;
+    const { layout = 0, hue = defaultHue(id) } = backgrounds[id] ?? {};
+    const count = layoutCount(id);
+
+    const change = (background: Background) => {
+      backgrounds[id] = { ...backgrounds[id], ...background };
+      showSettings(item, id);
       update();
     };
+    slider.oninput = () => {
+      const value = slider.valueAsNumber;
+      // Près de la teinte de départ, on retrouve la palette d'origine.
+      change({ hue: Math.abs(value - defaultHue(id)) <= 4 ? undefined : value });
+    };
+    button.onclick = () => change({ layout: (layout + 1) % count });
 
-    if (group.dataset.screen !== id) {
-      group.dataset.screen = id;
-      const swatches = THEMES[id].map((theme, variant) => {
-        const swatch = document.createElement('button');
-        swatch.type = 'button';
-        swatch.setAttribute('aria-label', `Fond ${variant + 1}`);
-        swatch.style.setProperty('--swatch', theme.recipe.colors[3]);
-        swatch.addEventListener('click', () => choose({ variant }));
-        return swatch;
-      });
-      const picker = (pickerTemplate.content.cloneNode(true) as DocumentFragment).firstElementChild!;
-      const input = picker.querySelector('input')!;
-      input.value = backgrounds[id]?.color ?? themeOf(id, backgrounds[id]).recipe.colors[3];
-      // Garde la disposition des lumières du dernier fond choisi. Le clic
-      // reprend la couleur déjà réglée, sans attendre un changement.
-      const pick = () => choose({ variant: backgrounds[id]?.variant ?? 0, color: input.value });
-      input.addEventListener('click', pick);
-      input.addEventListener('input', pick);
-      group.replaceChildren(...swatches, picker);
-    }
-
-    const { variant = 0, color } = backgrounds[id] ?? {};
-    group.querySelectorAll('button').forEach((swatch, i) => swatch.setAttribute('aria-pressed', String(!color && i === variant)));
-    const picker = group.querySelector<HTMLElement>('.picker')!;
-    picker.classList.toggle('picker--on', Boolean(color));
-    if (color) picker.style.setProperty('--swatch', color);
+    slider.value = String(hue);
+    slider.style.setProperty('--thumb', hueColor(hue));
+    slider.style.setProperty('--track', HUES);
+    button.textContent = `Disposition ${layout + 1}/${count}`;
   }
 
   function show(screens: Screen[], format: Format, isExample: boolean) {
@@ -515,17 +490,16 @@ const lists = [
       const image = item.querySelector('img')!;
       Object.assign(image, { width, height, alt: describe(screens[i]) });
       if (image.src !== previews[i].url) image.src = previews[i].url;
-      showSwatches(item.querySelector('.swatches')!, screens[i].id);
+      showSettings(item, screens[i].id);
       const button = item.querySelector<HTMLButtonElement>('.screen__save')!;
       button.hidden = isExample;
       button.setAttribute('aria-label', `Télécharger l'image « ${describe(screens[i])} »`);
     });
-    saveButton.disabled = isExample;
+    saveButton.disabled = isExample || isStale;
     saveButton.textContent = screens.length > 1 ? `Télécharger les ${screens.length} images` : "Télécharger l'image";
   }
 
   async function render(data: WrappedData, isExample: boolean) {
-    const run = ++latest;
     const format = currentFormat();
     const screens = buildScreens(data);
     try {
@@ -537,15 +511,12 @@ const lists = [
         let preview = previews.find((known) => known.key === key);
         if (!preview) {
           const blob = await drawScreen(screen, format, background);
-          // Une saisie plus récente a relancé le dessin.
-          if (run !== latest) return next.forEach((made) => previews.includes(made) || URL.revokeObjectURL(made.url));
           const name = `wrapped-${data.year}-${format}-${String(i + 1).padStart(2, '0')}-${screen.id}.jpg`;
           const file = new File([blob], name, { type: 'image/jpeg' });
           preview = { key, file, url: URL.createObjectURL(blob) };
         }
         next.push(preview);
       }
-      if (run !== latest) return;
       const old = previews.filter((preview) => !next.includes(preview));
       previews = next;
       year = data.year;
@@ -553,22 +524,38 @@ const lists = [
       old.forEach((preview) => URL.revokeObjectURL(preview.url));
       setStatus(isExample ? "Ces images sont un exemple. Elles prennent tes chiffres dès que tu remplis une ligne." : '');
     } catch (error) {
-      if (run !== latest) return;
       console.error(error);
       setStatus("Ton navigateur n'a pas réussi à dessiner les images. Essaie avec une version récente de Safari, Chrome ou Firefox.");
     }
   }
 
-  function update() {
+  /** Un dessin à la fois ; ce qui change entre-temps relance le suivant. */
+  async function draw() {
+    if (isDrawing) return;
+    isDrawing = true;
+    while (isStale) {
+      isStale = false;
+      const data = read();
+      const example = isEmpty(data);
+      await render(example ? { ...EXAMPLE, year: data.year, backgrounds: data.backgrounds } : data, example);
+    }
+    isDrawing = false;
+  }
+
+  const isEmpty = (data: WrappedData) =>
+    !data.total && !mergeRows(data.films).length && !mergeRows(data.cameras).length;
+
+  /** `delay` attend la fin d'une frappe ; sans lui, l'image suit en direct. */
+  function update(delay = 0) {
     const data = read();
-    const isEmpty = !data.total && !mergeRows(data.films).length && !mergeRows(data.cameras).length;
     save(KEY, { ...data, films: data.films.filter((row) => row.name.trim()), cameras: data.cameras.filter((row) => row.name.trim()) });
     totalInput.placeholder = String(sum(mergeRows(data.films)) || '');
-    clearButton.hidden = isEmpty;
+    clearButton.hidden = isEmpty(data);
     // Les images affichées ne correspondent plus à la saisie.
+    isStale = true;
     saveButton.disabled = true;
     clearTimeout(timer);
-    timer = window.setTimeout(() => render(isEmpty ? { ...EXAMPLE, year: data.year, backgrounds: data.backgrounds } : data, isEmpty), 200);
+    timer = window.setTimeout(draw, delay);
   }
 
   screenList.addEventListener('click', (event) => {
@@ -585,8 +572,8 @@ const lists = [
   });
 
   // Les boutons de format sont hors du formulaire dans la page, mais liés à lui.
-  document.querySelectorAll('input[name="format"]').forEach((input) => input.addEventListener('change', update));
-  form.addEventListener('input', update);
+  document.querySelectorAll('input[name="format"]').forEach((input) => input.addEventListener('change', () => update()));
+  form.addEventListener('input', () => update(200));
   form.addEventListener('submit', (event) => event.preventDefault());
 
   fill(load<WrappedData>(KEY) ?? {});
