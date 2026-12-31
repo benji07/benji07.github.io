@@ -85,6 +85,7 @@ const lists = [
         <template id="wrapped-screen">
           <li class="screen">
             <img alt="" />
+            <div class="swatches" role="group" aria-label="Fond"></div>
             <button class="screen__save" type="button">Enregistrer</button>
           </li>
         </template>
@@ -222,6 +223,37 @@ const lists = [
     background: #141211;
   }
 
+  /* Créés par le script : hors de la portée des styles de la page. */
+  .swatches {
+    display: flex;
+    justify-content: center;
+    margin-top: 4px;
+  }
+
+  .swatches :global(button) {
+    width: 40px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .swatches :global(button)::before {
+    content: '';
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--swatch);
+  }
+
+  .swatches :global([aria-pressed='true'])::before {
+    outline: 2px solid var(--fg);
+    outline-offset: 3px;
+  }
+
   .screen__save {
     min-height: 44px;
     font-size: 13px;
@@ -274,6 +306,7 @@ const lists = [
   import { buildScreens, describe, EXAMPLE, mergeRows, sum, type Row, type Screen, type WrappedData } from '../lib/wrapped/data';
   import { drawScreen, FORMATS, loadFonts, type Format } from '../lib/wrapped/draw';
   import { saveFiles } from '../lib/wrapped/export';
+  import { THEMES } from '../lib/wrapped/themes';
 
   const KEY = 'wrapped';
   const FIRST_YEAR = 1990;
@@ -354,7 +387,10 @@ const lists = [
   const films = rowList('films');
   const cameras = rowList('cameras');
 
+  let backgrounds: NonNullable<WrappedData['backgrounds']> = {};
+
   function fill(data: Partial<WrappedData>) {
+    backgrounds = { ...data.backgrounds };
     const rows = (value: unknown) =>
       Array.isArray(value) ? value.filter((row) => typeof row?.name === 'string' && row.name.trim()) : [];
     yearSelect.value = String(data.year ?? defaultYear);
@@ -366,6 +402,7 @@ const lists = [
   }
 
   const read = (): WrappedData => ({
+    backgrounds,
     year: Number(yearSelect.value),
     films: films.read(),
     cameras: cameras.read(),
@@ -393,6 +430,28 @@ const lists = [
     status.textContent = text;
   }
 
+  /** Un bouton par fond, de la couleur de sa lumière. */
+  function showSwatches(group: HTMLElement, id: Screen['id']) {
+    if (group.dataset.screen !== id) {
+      group.dataset.screen = id;
+      group.replaceChildren(
+        ...THEMES[id].map((theme, i) => {
+          const swatch = document.createElement('button');
+          swatch.type = 'button';
+          swatch.setAttribute('aria-label', `Fond ${i + 1}`);
+          swatch.style.setProperty('--swatch', theme.recipe.colors[3]);
+          swatch.addEventListener('click', () => {
+            backgrounds[id] = i;
+            showSwatches(group, id);
+            update();
+          });
+          return swatch;
+        }),
+      );
+    }
+    [...group.children].forEach((swatch, i) => swatch.setAttribute('aria-pressed', String(i === (backgrounds[id] ?? 0))));
+  }
+
   function show(screens: Screen[], format: Format, isExample: boolean) {
     const { width, height } = FORMATS[format];
     while (screenList.children.length > screens.length) screenList.lastElementChild!.remove();
@@ -401,7 +460,8 @@ const lists = [
       const image = item.querySelector('img')!;
       Object.assign(image, { width, height, alt: describe(screens[i]) });
       if (image.src !== previews[i].url) image.src = previews[i].url;
-      const button = item.querySelector('button')!;
+      showSwatches(item.querySelector('.swatches')!, screens[i].id);
+      const button = item.querySelector<HTMLButtonElement>('.screen__save')!;
       button.hidden = isExample;
       button.setAttribute('aria-label', `Enregistrer l'image « ${describe(screens[i])} »`);
     });
@@ -417,10 +477,11 @@ const lists = [
       await loadFonts(screens.map(describe).join(' '));
       const next: Preview[] = [];
       for (const [i, screen] of screens.entries()) {
-        const key = `${format} ${i} ${JSON.stringify(screen)}`;
+        const variant = data.backgrounds?.[screen.id] ?? 0;
+        const key = `${format} ${i} ${variant} ${JSON.stringify(screen)}`;
         let preview = previews.find((known) => known.key === key);
         if (!preview) {
-          const blob = await drawScreen(screen, format);
+          const blob = await drawScreen(screen, format, variant);
           // Une saisie plus récente a relancé le dessin.
           if (run !== latest) return next.forEach((made) => previews.includes(made) || URL.revokeObjectURL(made.url));
           const name = `wrapped-${data.year}-${format}-${String(i + 1).padStart(2, '0')}-${screen.id}.jpg`;
@@ -452,11 +513,11 @@ const lists = [
     // Les images affichées ne correspondent plus à la saisie.
     saveButton.disabled = true;
     clearTimeout(timer);
-    timer = window.setTimeout(() => render(isEmpty ? { ...EXAMPLE, year: data.year } : data, isEmpty), 200);
+    timer = window.setTimeout(() => render(isEmpty ? { ...EXAMPLE, year: data.year, backgrounds: data.backgrounds } : data, isEmpty), 200);
   }
 
   screenList.addEventListener('click', (event) => {
-    const item = (event.target as Element).closest('button')?.closest('.screen');
+    const item = (event.target as Element).closest('.screen__save')?.closest('.screen');
     if (item) saveFiles([previews[[...screenList.children].indexOf(item)].file], '');
   });
   saveButton.addEventListener('click', () => {
@@ -464,7 +525,7 @@ const lists = [
   });
   clearButton.addEventListener('click', () => {
     if (!confirm('Effacer toute ta saisie ?')) return;
-    fill({ year: Number(yearSelect.value) });
+    fill({ year: Number(yearSelect.value), backgrounds });
     update();
   });
 

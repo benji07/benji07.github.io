@@ -2,7 +2,8 @@
 // Les mesures (px) sont celles de la maquette d'origine.
 
 import type { Brand, Row, Screen } from './data';
-import { presets, renderLumiere, type PresetName, type Recipe } from './lumiere';
+import { renderLumiere } from './lumiere';
+import { THEMES, type Theme } from './themes';
 
 export const FORMATS = {
   story: { width: 1080, height: 1920 },
@@ -19,14 +20,6 @@ const MEDIUM = 500;
 const TRACKING = -0.035;
 const W = 1080;
 const MARGIN = 100;
-
-const THEMES: Record<Screen['id'], { preset: PresetName; color: string; glow: string; line?: string }> = {
-  couverture: { preset: 'soleil', color: '#ffd5a8', glow: 'rgb(255 120 40 / 75%)' },
-  pellicules: { preset: 'bleu', color: '#a9cdfb', glow: 'rgb(60 120 255 / 85%)' },
-  'les-plus-utilisees': { preset: 'or', color: '#ffd873', glow: 'rgb(255 170 20 / 70%)', line: 'rgb(255 240 210 / 45%)' },
-  appareils: { preset: 'vert', color: '#bff3cf', glow: 'rgb(50 210 130 / 70%)', line: 'rgb(255 255 255 / 35%)' },
-  emulsions: { preset: 'violet', color: '#d3c8ff', glow: 'rgb(130 95 255 / 80%)' },
-};
 
 /** Charge les graisses utilisées, pour les caractères de ces textes. */
 export async function loadFonts(text: string): Promise<void> {
@@ -88,7 +81,7 @@ interface Frame {
   ctx: Ctx;
   height: number;
   format: Format;
-  theme: (typeof THEMES)[Screen['id']];
+  theme: Theme;
 }
 
 /**
@@ -150,7 +143,7 @@ function drawList(frame: Frame, title: string, rows: Row[]): void {
       write(layer, String(row.count), W - MARGIN, middle, { size: countSize, weight: MEDIUM, tracking: 0, align: 'right' });
     });
   });
-  ctx.fillStyle = theme.line!;
+  ctx.fillStyle = theme.line;
   for (let i = 0; i <= rows.length; i++) ctx.fillRect(MARGIN, listTop + i * rowHeight, width, 2);
 }
 
@@ -226,31 +219,31 @@ function drawEmulsions(frame: Frame, total: number, brands: Brand[]): void {
 
 /* ---------- fond ---------- */
 
-// Les fonds ne dépendent que du format : chacun n'est calculé qu'une fois.
-const backgrounds = new Map<string, HTMLCanvasElement>();
+// Le dernier fond de chaque écran est gardé : la saisie ne change que le texte.
+const backgrounds = new Map<Screen['id'], { theme: Theme; format: Format; canvas: HTMLCanvasElement }>();
 
-function background(preset: PresetName, format: Format): HTMLCanvasElement {
-  const key = `${preset}-${format}`;
-  let canvas = backgrounds.get(key);
-  if (!canvas) {
-    const { width, height } = FORMATS[format];
-    canvas = newCanvas(width, height);
-    const recipe: Recipe = { ...presets[preset] };
-    // Le soleil reste derrière l'année.
-    if (recipe.sun && format === 'publication') recipe.sun = { ...recipe.sun, y: 580 / height };
-    renderLumiere(canvas, recipe);
-    backgrounds.set(key, canvas);
-  }
+function background(id: Screen['id'], theme: Theme, format: Format): HTMLCanvasElement {
+  const known = backgrounds.get(id);
+  if (known?.theme === theme && known.format === format) return known.canvas;
+  const { width, height } = FORMATS[format];
+  const canvas = newCanvas(width, height);
+  const { sun } = theme.recipe;
+  // En publication, l'année remonte de 300 px : le disque la suit.
+  const recipe = sun && format === 'publication'
+    ? { ...theme.recipe, sun: { ...sun, y: (sun.y * FORMATS.story.height - 300) / height } }
+    : theme.recipe;
+  renderLumiere(canvas, recipe);
+  backgrounds.set(id, { theme, format, canvas });
   return canvas;
 }
 
-/** Dessine l'écran et renvoie le JPEG à publier. */
-export function drawScreen(screen: Screen, format: Format): Promise<Blob> {
+/** Dessine l'écran sur l'un de ses fonds et renvoie le JPEG à publier. */
+export function drawScreen(screen: Screen, format: Format, variant = 0): Promise<Blob> {
   const { width, height } = FORMATS[format];
-  const theme = THEMES[screen.id];
+  const theme = THEMES[screen.id][variant] ?? THEMES[screen.id][0];
   const canvas = newCanvas(width, height);
   const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(background(theme.preset, format), 0, 0);
+  ctx.drawImage(background(screen.id, theme, format), 0, 0);
   const frame: Frame = { ctx, height, format, theme };
 
   switch (screen.id) {

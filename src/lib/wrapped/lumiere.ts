@@ -48,35 +48,6 @@ export interface Options {
   seed?: number;
 }
 
-const L = (x: number, y: number, rx: number, ry: number, angle: number, power: number): Light =>
-  ({ x: x / 1080, y: y / 1920, rx, ry, angle, power });
-
-export const presets = {
-  soleil: {
-    colors: ["#120f12", "#4a1414", "#c23a1d", "#f77f33", "#ffbd6b", "#ffe2b0"],
-    sun: { x: 0.5, y: 880 / 1920, radius: 395, blur: 42, halo: 0.42 },
-    contrast: 1,
-  },
-  bleu: {
-    colors: ["#141213", "#16224f", "#2a49d8", "#5f8ff5", "#a5d4f2", "#e4eef0"],
-    lights: [L(20, -80, 860, 520, 18, 0.98), L(1150, 1960, 640, 620, -35, 1.05), L(250, 1980, 800, 240, 0, 0.5)],
-  },
-  or: {
-    colors: ["#151210", "#4a2a05", "#b87206", "#f0ab16", "#ffd766", "#fff3cf"],
-    lights: [L(1140, -60, 760, 520, -22, 1), L(-60, 1930, 620, 560, 30, 0.9), L(-80, 250, 260, 400, 0, 0.3)],
-  },
-  vert: {
-    colors: ["#101311", "#0d3a2c", "#13805a", "#4fc98c", "#b4efc4", "#eefbe9"],
-    lights: [L(-60, -60, 860, 560, 24, 0.95), L(1160, 1960, 520, 420, -30, 0.8)],
-  },
-  violet: {
-    colors: ["#121116", "#2a1a5c", "#5b3bd0", "#9a83f5", "#cfc4fb", "#f1ecff"],
-    lights: [L(1140, -80, 760, 480, -20, 0.95), L(-60, 1980, 700, 430, 25, 0.9)],
-  },
-} satisfies Record<string, Recipe>;
-
-export type PresetName = keyof typeof presets;
-
 type Wave = [amplitude: number, fx: number, fy: number, phase: number];
 
 /** Déformation d'origine, relevée dans le script Python (graine 5). */
@@ -109,9 +80,7 @@ function wavesFor(seed: number, warp: number): Wave[] {
 
 const hex = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 
-function resolve(recipe: PresetName | Recipe, o: Options) {
-  const r: Recipe = typeof recipe === "string" ? presets[recipe] : recipe;
-  if (!r) throw new Error(`Fond inconnu : ${String(recipe)}`);
+function resolve(r: Recipe, o: Options) {
   if (r.colors.length < 2 || r.colors.length > 8) throw new Error("Il faut 2 à 8 couleurs");
   if (r.colors.some((c) => !/^#[0-9a-f]{6}$/i.test(c))) throw new Error("Couleurs attendues au format #rrggbb");
   if ((r.lights?.length ?? 0) > 4) throw new Error("4 lumières au maximum");
@@ -204,7 +173,7 @@ function context() {
 /**
  * Dessine le fond dans un canvas. Sans `width` ni `height`, garde la taille du canvas.
  */
-export function renderLumiere(canvas: HTMLCanvasElement, recipe: PresetName | Recipe, options: Options = {}): void {
+export function renderLumiere(canvas: HTMLCanvasElement, recipe: Recipe, options: Options = {}): void {
   const r = resolve(recipe, { ...options, width: options.width ?? canvas.width, height: options.height ?? canvas.height });
   const { gl, program } = context();
   gl.canvas.width = canvas.width = r.width;
