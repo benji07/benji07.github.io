@@ -86,11 +86,11 @@ const lists = [
           <li class="screen">
             <img alt="" />
             <div class="swatches" role="group" aria-label="Fond"></div>
-            <button class="screen__save" type="button">Enregistrer</button>
+            <button class="screen__save" type="button">Télécharger</button>
           </li>
         </template>
 
-        <button class="button button--solid save" id="wrapped-save" type="button" disabled>Enregistrer les images</button>
+        <button class="button button--solid save" id="wrapped-save" type="button" disabled>Télécharger les images</button>
         <p class="note">« Les plus utilisées » montre jusqu'à {MAX_FILMS} pellicules, à partir de 2 exemplaires.</p>
       </section>
     </div>
@@ -463,10 +463,10 @@ const lists = [
       showSwatches(item.querySelector('.swatches')!, screens[i].id);
       const button = item.querySelector<HTMLButtonElement>('.screen__save')!;
       button.hidden = isExample;
-      button.setAttribute('aria-label', `Enregistrer l'image « ${describe(screens[i])} »`);
+      button.setAttribute('aria-label', `Télécharger l'image « ${describe(screens[i])} »`);
     });
     saveButton.disabled = isExample;
-    saveButton.textContent = screens.length > 1 ? `Enregistrer les ${screens.length} images` : "Enregistrer l'image";
+    saveButton.textContent = screens.length > 1 ? `Télécharger les ${screens.length} images` : "Télécharger l'image";
   }
 
   async function render(data: WrappedData, isExample: boolean) {
