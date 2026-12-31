@@ -85,8 +85,11 @@ const lists = [
         <template id="wrapped-screen">
           <li class="screen">
             <img alt="" />
-            <label class="hue">Couleur<input type="range" min="0" max="360" /></label>
-            <button class="layout" type="button"></button>
+            <div class="settings">
+              <button class="settings__color" type="button" aria-expanded="false">Couleur</button>
+              <button class="settings__layout" type="button"></button>
+            </div>
+            <input class="hue" type="range" min="0" max="360" aria-label="Couleur" hidden />
             <button class="screen__save" type="button">Télécharger</button>
           </li>
         </template>
@@ -223,48 +226,20 @@ const lists = [
     background: #141211;
   }
 
-  .hue {
-    margin-top: 10px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--muted);
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 6px;
+    margin-top: 8px;
   }
 
-  /* touch-action : régler ne doit pas faire défiler les images. */
-  .hue input {
-    display: block;
-    width: 100%;
-    height: 40px;
-    margin: 0;
-    appearance: none;
-    background: linear-gradient(to right, var(--track)) center / 100% 10px no-repeat;
-    touch-action: none;
-    cursor: pointer;
-  }
-
-  .hue input::-webkit-slider-thumb {
-    appearance: none;
-    width: 26px;
-    height: 26px;
-    border: 3px solid var(--bg);
-    border-radius: 50%;
-    background: var(--thumb);
-    box-shadow: 0 0 0 1px var(--fg);
-  }
-
-  .hue input::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-    border: 3px solid var(--bg);
-    border-radius: 50%;
-    background: var(--thumb);
-    box-shadow: 0 0 0 1px var(--fg);
-  }
-
-  .layout {
-    min-height: 44px;
-    margin-top: 6px;
+  .settings button {
+    height: 44px;
     padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     border: 1px solid var(--field-line);
     background: none;
     color: var(--fg);
@@ -273,8 +248,58 @@ const lists = [
     cursor: pointer;
   }
 
-  .layout:hover {
+  .settings button:hover {
     background: var(--soft);
+  }
+
+  .settings__color::before {
+    content: '';
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--hue);
+  }
+
+  .settings .settings__color[aria-expanded='true'] {
+    border-color: var(--fg);
+  }
+
+  /* Dessinée par le script : hors de la portée des styles de la page. */
+  .settings__layout :global(svg) {
+    width: 18px;
+    height: 32px;
+    display: block;
+  }
+
+  /* touch-action : régler ne doit pas faire défiler les images. */
+  .hue {
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin: 4px 0 0;
+    appearance: none;
+    background: linear-gradient(to right, var(--track)) center / 100% 10px no-repeat;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  .hue::-webkit-slider-thumb {
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    border: 3px solid var(--bg);
+    border-radius: 50%;
+    background: var(--hue);
+    box-shadow: 0 0 0 1px var(--fg);
+  }
+
+  .hue::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 3px solid var(--bg);
+    border-radius: 50%;
+    background: var(--hue);
+    box-shadow: 0 0 0 1px var(--fg);
   }
 
   .screen__save {
@@ -329,7 +354,7 @@ const lists = [
   import { buildScreens, describe, EXAMPLE, mergeRows, sum, type Background, type Row, type Screen, type WrappedData } from '../lib/wrapped/data';
   import { drawScreen, FORMATS, loadFonts, type Format } from '../lib/wrapped/draw';
   import { saveFiles } from '../lib/wrapped/export';
-  import { defaultHue, hueColor, layoutCount } from '../lib/wrapped/themes';
+  import { defaultHue, hueColor, layoutCount, layoutIcon } from '../lib/wrapped/themes';
 
   const KEY = 'wrapped';
   const FIRST_YEAR = 1990;
@@ -457,10 +482,14 @@ const lists = [
 
   const HUES = Array.from({ length: 25 }, (_, i) => hueColor(i * 15)).join(', ');
 
+  /** L'écran dont la glissière est ouverte : une seule à la fois. */
+  let openScreen: Screen['id'] | undefined;
+
   /** Réglages du fond, sous l'image : sa couleur et la place des lumières. */
   function showSettings(item: Element, id: Screen['id']) {
-    const slider = item.querySelector<HTMLInputElement>('.hue input')!;
-    const button = item.querySelector<HTMLButtonElement>('.layout')!;
+    const slider = item.querySelector<HTMLInputElement>('.hue')!;
+    const colorButton = item.querySelector<HTMLButtonElement>('.settings__color')!;
+    const layoutButton = item.querySelector<HTMLButtonElement>('.settings__layout')!;
     const { layout = 0, hue = defaultHue(id) } = backgrounds[id] ?? {};
     const count = layoutCount(id);
 
@@ -474,12 +503,23 @@ const lists = [
       // Près de la teinte de départ, on retrouve la palette d'origine.
       change({ hue: Math.abs(value - defaultHue(id)) <= 4 ? undefined : value });
     };
-    button.onclick = () => change({ layout: (layout + 1) % count });
+    layoutButton.onclick = () => change({ layout: (layout + 1) % count });
+    colorButton.onclick = () => {
+      openScreen = openScreen === id ? undefined : id;
+      for (const screen of screenList.children) {
+        const isOpen = screen === item && openScreen === id;
+        screen.querySelector<HTMLElement>('.hue')!.hidden = !isOpen;
+        screen.querySelector('.settings__color')!.setAttribute('aria-expanded', String(isOpen));
+      }
+    };
 
     slider.value = String(hue);
-    slider.style.setProperty('--thumb', hueColor(hue));
+    slider.hidden = openScreen !== id;
     slider.style.setProperty('--track', HUES);
-    button.textContent = `Disposition ${layout + 1}/${count}`;
+    colorButton.setAttribute('aria-expanded', String(openScreen === id));
+    (item as HTMLElement).style.setProperty('--hue', hueColor(hue));
+    layoutButton.innerHTML = layoutIcon(id, layout);
+    layoutButton.setAttribute('aria-label', `Changer la disposition (${layout + 1} sur ${count})`);
   }
 
   function show(screens: Screen[], format: Format, isExample: boolean) {
