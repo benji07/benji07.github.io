@@ -47,6 +47,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     {ogImage && <meta property="og:image" content={new URL(ogImage, Astro.site)} />}
     <meta name="p:domain_verify" content="9f58c8c36d4cda77dcc2c0a158f911cf" />
     <meta name="generator" content={Astro.generator} />
+    {/* Statistiques de visite sans cookie, seulement sur le site publié. */}
+    {import.meta.env.PROD && <script is:inline async data-goatcounter={SITE.goatcounter} src="https://gc.zgo.at/count.js" />}
   </head>
   <body>
     <div class="page">
@@ -54,6 +56,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       <slot />
       <footer class="footer mono">
         <span>© {new Date().getFullYear()}</span>
+        <span>
+          {lang === 'en' ? 'Cookie-free visit stats by ' : 'Statistiques de visite sans cookie, par '}<a href="https://www.goatcounter.com/">GoatCounter</a>
+        </span>
         <a href="/blog/">{lang === 'en' ? 'Blog archive (in French)' : 'Archives du blog'}</a>
       </footer>
     </div>

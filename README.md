@@ -26,6 +26,10 @@ Les anciennes URL du blog Jekyll (`/mon-article.html`) redirigent vers
 
 Photos Instagram de l'accueil : voir [docs/INSTAGRAM.md](docs/INSTAGRAM.md).
 
+Statistiques de visite : [GoatCounter](https://benji07.goatcounter.com),
+sans cookie. Pour ne pas compter ses propres visites, ouvrir une fois
+`https://benjamin.leveque.me/#toggle-goatcounter` dans chaque navigateur.
+
 ## Développement
 
 ```bash
