@@ -16,7 +16,7 @@ Tout le contenu est dans `src/content/`, en markdown ; les pages
 | Workshops (`/workshop/<slug>/`) | un dossier par workshop dans `src/content/workshops/` |
 | Portfolio (`/portfolio/<slug>/`) | un dossier par série dans `src/content/series/`, voir [docs/PORTFOLIO.md](docs/PORTFOLIO.md) |
 | Outils de labo (`/labo/<slug>/`) | texte dans `src/content/labo/<slug>.md`, calcul dans `src/pages/labo/<slug>.astro` |
-| Générateur de wrapped argentique (`/wrapped/`, hors menu) | texte dans `src/content/pages/wrapped.md`, dessin dans `src/lib/wrapped/` |
+| Générateur de wrapped argentique (`/wrapped/` et `/wrapped/en/`, hors menu) | texte dans `src/content/pages/wrapped.md` et `wrapped-en.md`, libellés et mots des images dans `src/lib/wrapped/texts.ts`, dessin dans `src/lib/wrapped/` |
 | Projets listés sur l'accueil | `src/content/projects.yaml` |
 | Blog (`/blog/`) | `src/content/blog/`, articles d'origine, non modifiés |
 | Liens (Instagram, GitHub, LinkedIn) | `src/lib/site.ts` |

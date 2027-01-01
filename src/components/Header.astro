@@ -4,9 +4,10 @@ import { getWorkshops } from '../lib/content';
 
 interface Props {
   current?: 'home' | 'workshop' | 'portfolio' | 'labo' | 'blog';
+  lang?: 'fr' | 'en';
 }
 
-const { current } = Astro.props;
+const { current, lang = 'fr' } = Astro.props;
 // Un seul workshop : le menu pointe directement sur sa page.
 const workshops = await getWorkshops();
 const links = [
@@ -18,7 +19,7 @@ const links = [
 
 <header class="header mono">
   {current === 'home' ? <span /> : <a class="home" href="/">{SITE.name}</a>}
-  <nav aria-label="Navigation principale">
+  <nav aria-label={lang === 'en' ? 'Main navigation' : 'Navigation principale'}>
     {
       links.map((link) => (
         <a

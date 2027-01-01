@@ -1,5 +1,7 @@
 // Saisie du wrapped et contenu des écrans qui en découle.
 
+import type { Texts } from './texts';
+
 export interface Row {
   name: string;
   count: number;
@@ -142,21 +144,20 @@ export function buildScreens(data: WrappedData): Screen[] {
   return screens;
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
-
 /** Description d'un écran, pour le texte alternatif de son aperçu. */
-export function describe(screen: Screen): string {
+export function describe(screen: Screen, t: Texts): string {
+  const list = (rows: Row[]) => rows.map((row) => `${row.name}, ${row.count}`).join(' ; ');
   switch (screen.id) {
     case 'couverture':
-      return `${screen.year} en argentique`;
+      return `${screen.year} ${t.onFilm}`;
     case 'pellicules':
-      return plural(screen.total, 'pellicule') + (screen.ongoing ? `, dont ${screen.ongoing} en cours` : '');
+      return `${screen.total} ${t.rolls(screen.total)}` + (screen.ongoing ? `, ${t.stillOngoing(screen.ongoing)}` : '');
     case 'les-plus-utilisees':
-      return `Les plus utilisées : ${screen.rows.map((row) => `${row.name}, ${row.count}`).join(' ; ')}`;
+      return t.topFilms + t.colon + list(screen.rows);
     case 'appareils':
-      return `Appareils les plus utilisés : ${screen.rows.map((row) => `${row.name}, ${row.count}`).join(' ; ')}`;
+      return t.topCameras + t.colon + list(screen.rows);
     case 'emulsions':
-      return `${plural(screen.total, 'émulsion')} : ${screen.brands
+      return `${screen.total} ${t.emulsions(screen.total)}${t.colon}${screen.brands
         .map((brand) => [brand.name, brand.films.join(', ')].filter(Boolean).join(' '))
         .join(' ; ')}`;
   }
