@@ -15,16 +15,19 @@ interface Props {
   current?: 'home' | 'workshop' | 'portfolio' | 'labo' | 'blog';
   /** Image de partage (URL absolue ou chemin). */
   ogImage?: string;
+  lang?: 'fr' | 'en';
+  /** Adresse de la page dans chaque langue, si elle est traduite. */
+  translations?: Record<string, string>;
 }
 
 const home = await getPage('accueil');
-const { title, description = home.description, current, ogImage } = Astro.props;
+const { title, description = home.description, current, ogImage, lang = 'fr', translations = {} } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE.name}` : SITE.name;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
 <!doctype html>
-<html lang="fr">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -32,6 +35,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {Object.entries(translations).map(([hreflang, href]) => <link rel="alternate" hreflang={hreflang} href={new URL(href, Astro.site)} />)}
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -46,11 +50,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   </head>
   <body>
     <div class="page">
-      <Header current={current} />
+      <Header current={current} lang={lang} />
       <slot />
       <footer class="footer mono">
         <span>© {new Date().getFullYear()}</span>
-        <a href="/blog/">Archives du blog</a>
+        <a href="/blog/">{lang === 'en' ? 'Blog archive (in French)' : 'Archives du blog'}</a>
       </footer>
     </div>
   </body>

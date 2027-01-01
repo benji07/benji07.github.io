@@ -3,6 +3,7 @@
 
 import type { Background, Brand, Row, Screen } from './data';
 import { renderLumiere } from './lumiere';
+import type { Texts } from './texts';
 import { themeOf, type Theme } from './themes';
 
 export const FORMATS = {
@@ -82,6 +83,7 @@ interface Frame {
   height: number;
   format: Format;
   theme: Theme;
+  texts: Texts;
 }
 
 /**
@@ -104,16 +106,16 @@ function drawCover(frame: Frame, year: number): void {
   const story = frame.format === 'story';
   frame.ctx.fillStyle = '#fff3df';
   write(frame.ctx, String(year), W / 2, story ? 888 : 588, { size: 300, align: 'center', maxWidth: 920 });
-  glowing(frame, 12, (ctx) => write(ctx, 'en argentique', W / 2, story ? 1483 : 1183, { size: 84, align: 'center' }));
+  glowing(frame, 12, (ctx) => write(ctx, frame.texts.onFilm, W / 2, story ? 1483 : 1183, { size: 84, align: 'center' }));
 }
 
 function drawTotal(frame: Frame, total: number, ongoing: number): void {
   const top = frame.format === 'story' ? 560 : 260;
   glowing(frame, 88, (ctx) => write(ctx, String(total), W / 2, top + 295, { size: 620, align: 'center', maxWidth: 940 }));
   glowing(frame, 14, (ctx) =>
-    write(ctx, total > 1 ? 'pellicules' : 'pellicule', W / 2, top + 683, { size: 104, align: 'center' }));
+    write(ctx, frame.texts.rolls(total), W / 2, top + 683, { size: 104, align: 'center' }));
   if (ongoing > 0) {
-    glowing(frame, 10, (ctx) => write(ctx, `dont ${ongoing} en cours`, W / 2, top + 797, { size: 52, align: 'center' }));
+    glowing(frame, 10, (ctx) => write(ctx, frame.texts.stillOngoing(ongoing), W / 2, top + 797, { size: 52, align: 'center' }));
   }
 }
 
@@ -161,7 +163,7 @@ function split<T>(list: T[], count: number, cost: (parts: T[][]) => number): T[]
 function drawEmulsions(frame: Frame, total: number, brands: Brand[]): void {
   const { ctx, format } = frame;
   const story = format === 'story';
-  const word = total > 1 ? 'émulsions' : 'émulsion';
+  const word = frame.texts.emulsions(total);
 
   if (story) {
     glowing(frame, 35, (layer) => write(layer, String(total), W / 2, 293, { size: 250, align: 'center' }));
@@ -266,13 +268,13 @@ function background(id: Screen['id'], theme: Theme, format: Format): HTMLCanvasE
 }
 
 /** Dessine l'écran sur l'un de ses fonds et renvoie le JPEG à publier. */
-export function drawScreen(screen: Screen, format: Format, choice?: Background): Promise<Blob> {
+export function drawScreen(screen: Screen, format: Format, texts: Texts, choice?: Background): Promise<Blob> {
   const { width, height } = FORMATS[format];
   const theme = themeOf(screen.id, choice);
   const canvas = newCanvas(width, height);
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(background(screen.id, theme, format), 0, 0);
-  const frame: Frame = { ctx, height, format, theme };
+  const frame: Frame = { ctx, height, format, theme, texts };
 
   switch (screen.id) {
     case 'couverture':
@@ -282,10 +284,10 @@ export function drawScreen(screen: Screen, format: Format, choice?: Background):
       drawTotal(frame, screen.total, screen.ongoing);
       break;
     case 'les-plus-utilisees':
-      drawList(frame, 'Les plus utilisées', screen.rows);
+      drawList(frame, texts.topFilms, screen.rows);
       break;
     case 'appareils':
-      drawList(frame, 'Appareils les plus utilisés', screen.rows);
+      drawList(frame, texts.topCameras, screen.rows);
       break;
     case 'emulsions':
       drawEmulsions(frame, screen.total, screen.brands);
