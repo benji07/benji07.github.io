@@ -51,15 +51,40 @@ const BRANDS: [start: RegExp, brand: string][] = [
   [/^original wolfen(?=\s|$)/i, 'Original Wolfen'],
 ];
 
+/** Marque d'une pellicule connue saisie sans elle : « Portra 400 » -> « Kodak ». */
+function guessBrand(name: string): string | undefined {
+  // « 400 » seul existe chez plusieurs marques.
+  if (!/\p{L}{2}/u.test(name)) return undefined;
+  const start = `${name.toLowerCase()} `;
+  const brands = new Set<string>();
+  for (const film of FILM_SUGGESTIONS) {
+    const [brand, ...rest] = film.split(' ');
+    if (start.startsWith(`${brand.toLowerCase()} `)) return undefined;
+    if (`${rest.join(' ').toLowerCase()} `.startsWith(start)) brands.add(brand);
+  }
+  return brands.size === 1 ? [...brands][0] : undefined;
+}
+
 /** « Kodak Gold 200 » -> marque « Kodak », pellicule « Gold 200 ». */
 export function splitFilm(text: string): { brand: string; name: string } {
   const full = clean(text);
   for (const [start, brand] of BRANDS) {
     if (start.test(full)) return { brand, name: full.replace(start, '').trim() };
   }
+  const guess = guessBrand(full);
+  if (guess) return { brand: guess, name: full };
   const [brand, ...rest] = full.split(' ');
   return { brand, name: rest.join(' ') };
 }
+
+/** Réunit aussi les pellicules saisies avec et sans leur marque. */
+const mergeFilms = (rows: Row[]) =>
+  mergeRows(
+    rows.map((row) => {
+      const { brand, name } = splitFilm(row.name);
+      return { ...row, name: `${brand} ${name}` };
+    }),
+  );
 
 /**
  * Nom court pour les grandes listes : sans la marque, sauf si ce qui reste ne
@@ -102,7 +127,7 @@ function groupByBrand(films: Row[]): Brand[] {
 
 /** Les écrans à dessiner. Un écran sans données n'apparaît pas. */
 export function buildScreens(data: WrappedData): Screen[] {
-  const films = mergeRows(data.films);
+  const films = mergeFilms(data.films);
   const cameras = mergeRows(data.cameras);
   const total = data.total ?? sum(films);
   const top = byCount(films).filter((film) => film.count > 1).slice(0, MAX_FILMS);

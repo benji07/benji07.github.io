@@ -3,13 +3,13 @@
 // se partage par son adresse, /wrapped/.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getPage } from '../lib/content';
-import { FILM_SUGGESTIONS, MAX_CAMERAS, MAX_FILMS } from '../lib/wrapped/data';
+import { FILM_SUGGESTIONS, MAX_CAMERAS } from '../lib/wrapped/data';
 import '../styles/labo.css';
 
 const page = await getPage('wrapped');
 const lists = [
-  { id: 'films', title: 'Pellicules', hint: 'La marque en premier, puis le nombre utilisé.', placeholder: 'Kodak Gold 200', item: 'Pellicule' },
-  { id: 'cameras', title: 'Appareils', hint: `Avec le nombre de pellicules. Les ${MAX_CAMERAS} premiers sont affichés.`, placeholder: 'Canon A-1', item: 'Appareil' },
+  { id: 'films', title: 'Pellicules', hint: 'Commence par la marque, elle sert à regrouper les émulsions.', placeholder: 'Kodak Gold 200', item: 'Pellicule' },
+  { id: 'cameras', title: 'Appareils', hint: `Avec le nombre de pellicules passées dans chacun. L'image montre les ${MAX_CAMERAS} premiers.`, placeholder: 'Canon A-1', item: 'Appareil' },
 ];
 ---
 
@@ -42,10 +42,11 @@ const lists = [
                     type="text"
                     maxlength="60"
                     placeholder={list.placeholder}
+                    enterkeyhint="next"
                     aria-label={list.item}
                     list={list.id === 'films' ? 'wrapped-suggestions' : undefined}
                   />
-                  <input class="input row__count" type="number" inputmode="numeric" min="1" max="9999" value="1" aria-label="Nombre de pellicules" />
+                  <input class="input row__count" type="number" inputmode="numeric" min="1" max="9999" value="1" placeholder="1" enterkeyhint="next" aria-label="Nombre de pellicules" />
                   <button class="row__remove" type="button" aria-label="Retirer la ligne">×</button>
                 </li>
               </template>
@@ -66,12 +67,16 @@ const lists = [
             <input class="input" id="wrapped-ongoing" type="number" inputmode="numeric" min="0" max="9999" placeholder="0" />
           </div>
         </div>
-        <p class="note">Sans total saisi, les pellicules de la liste sont additionnées.</p>
+        <p class="note">Laisse le total vide si toutes tes pellicules sont dans la liste.</p>
+        <p class="hint" id="wrapped-check" role="status" hidden></p>
 
-        <button class="clear" id="wrapped-clear" type="button" hidden>Tout effacer</button>
+        <div class="saved" id="wrapped-saved" hidden>
+          <button class="clear" id="wrapped-clear" type="button">Tout effacer</button>
+          <p class="note">Ta liste reste dans ce navigateur, rien n'est envoyé.</p>
+        </div>
       </form>
 
-      <section class="tool__result" aria-label="Images">
+      <section class="tool__result" id="images" aria-label="Images">
         <fieldset class="field">
           <legend class="field__label">Format</legend>
           <div class="seg">
@@ -87,18 +92,19 @@ const lists = [
             <img alt="" />
             <div class="settings">
               <button class="settings__color" type="button" aria-expanded="false">Couleur</button>
-              <button class="settings__layout" type="button">
+              <button class="settings__layout" type="button" title="Changer la disposition">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 7h3.5c2 0 3 1 4 2.5l3 5c1 1.5 2 2.5 4 2.5H21M3 17h3.5c2 0 3-1 4-2.5l3-5c1-1.5 2-2.5 4-2.5H21M18 4l3 3-3 3M18 14l3 3-3 3" />
                 </svg>
               </button>
             </div>
             <input class="hue" type="range" min="0" max="360" aria-label="Couleur" hidden />
+            <button class="settings__reset" type="button" hidden>Couleur d'origine</button>
             <button class="screen__save" type="button">Télécharger</button>
           </li>
         </template>
         <button class="button button--solid save" id="wrapped-save" type="button" disabled>Télécharger les images</button>
-        <p class="note">« Les plus utilisées » montre jusqu'à {MAX_FILMS} pellicules, à partir de 2 exemplaires.</p>
+        <p class="note" id="wrapped-no-top" hidden>Il n'y a pas d'image « Les plus utilisées » tant qu'aucune pellicule n'est comptée au moins 2 fois.</p>
       </section>
     </div>
   </main>
@@ -169,6 +175,7 @@ const lists = [
 
   .row__remove,
   .clear,
+  .settings__reset,
   .screen__save {
     border: 0;
     background: none;
@@ -188,6 +195,7 @@ const lists = [
 
   .row__remove:hover,
   .clear:hover,
+  .settings__reset:hover,
   .screen__save:hover {
     color: var(--fg);
   }
@@ -202,8 +210,19 @@ const lists = [
     width: 100%;
   }
 
-  .clear {
-    align-self: flex-start;
+  .saved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 20px;
+  }
+
+  .saved[hidden] {
+    display: none;
+  }
+
+  .clear,
+  .settings__reset {
     min-height: 44px;
     padding: 0;
     font-size: 13px;
@@ -371,6 +390,9 @@ const lists = [
   const yearSelect = $<HTMLSelectElement>('#wrapped-year');
   const totalInput = $<HTMLInputElement>('#wrapped-total');
   const ongoingInput = $<HTMLInputElement>('#wrapped-ongoing');
+  const check = $('#wrapped-check');
+  const saved = $('#wrapped-saved');
+  const noTop = $('#wrapped-no-top');
   const clearButton = $<HTMLButtonElement>('#wrapped-clear');
   const status = $('#wrapped-status');
   const screenList = $('#wrapped-screens');
@@ -421,16 +443,22 @@ const lists = [
       nameOf(next ?? list.lastElementChild!).focus();
       update();
     });
-    // Entrée passe à la ligne suivante.
+    // Le nombre se remplace d'une frappe, sans effacer le « 1 » de départ.
+    list.addEventListener('click', (event) => {
+      if (event.target instanceof HTMLInputElement && event.target.type === 'number') event.target.select();
+    });
+    // Entrée passe du nom au nombre, puis à la ligne suivante.
     list.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
       event.preventDefault();
-      const next = event.target.closest('.row')!.nextElementSibling;
-      if (next) nameOf(next).focus();
+      const row = event.target.closest('.row')!;
+      const next = row.nextElementSibling;
+      if (event.target === nameOf(row) && event.target.value.trim()) countOf(row).select();
+      else if (next) nameOf(next).focus();
     });
 
     return {
-      read: (): Row[] => [...list.children].map((row) => ({ name: nameOf(row).value, count: wholeNumber(countOf(row)) ?? 0 })),
+      read: (): Row[] => [...list.children].map((row) => ({ name: nameOf(row).value, count: wholeNumber(countOf(row)) ?? 1 })),
       fill(rows: Row[]) {
         list.replaceChildren();
         rows.forEach(add);
@@ -496,6 +524,7 @@ const lists = [
   function showSettings(item: Element, id: Screen['id']) {
     const slider = item.querySelector<HTMLInputElement>('.hue')!;
     const colorButton = item.querySelector<HTMLButtonElement>('.settings__color')!;
+    const resetButton = item.querySelector<HTMLButtonElement>('.settings__reset')!;
     const layoutButton = item.querySelector<HTMLButtonElement>('.settings__layout')!;
     const { layout = 0, hue = defaultHue(id) } = backgrounds[id] ?? {};
     const count = layoutCount(id);
@@ -510,6 +539,10 @@ const lists = [
       // Près de la teinte de départ, on retrouve la palette d'origine.
       change({ hue: Math.abs(value - defaultHue(id)) <= 4 ? undefined : value });
     };
+    resetButton.onclick = () => {
+      change({ hue: undefined });
+      slider.focus();
+    };
     layoutButton.onclick = () => change({ layout: (layout + 1) % count });
     colorButton.onclick = () => {
       openScreen = openScreen === id ? undefined : id;
@@ -517,11 +550,14 @@ const lists = [
         const isOpen = screen === item && openScreen === id;
         screen.querySelector<HTMLElement>('.hue')!.hidden = !isOpen;
         screen.querySelector('.settings__color')!.setAttribute('aria-expanded', String(isOpen));
+        screen.querySelector<HTMLElement>('.settings__reset')!.hidden = true;
       }
+      showSettings(item, id);
     };
 
     slider.value = String(hue);
     slider.hidden = openScreen !== id;
+    resetButton.hidden = slider.hidden || backgrounds[id]?.hue === undefined;
     slider.style.setProperty('--track', HUES);
     colorButton.setAttribute('aria-expanded', String(openScreen === id));
     (item as HTMLElement).style.setProperty('--hue', hueColor(hue));
@@ -539,6 +575,7 @@ const lists = [
       showSettings(item, screens[i].id);
       const button = item.querySelector<HTMLButtonElement>('.screen__save')!;
       button.hidden = isExample;
+      button.disabled = isStale;
       button.setAttribute('aria-label', `Télécharger l'image « ${describe(screens[i])} »`);
     });
     saveButton.disabled = isExample || isStale;
@@ -568,10 +605,10 @@ const lists = [
       year = data.year;
       show(screens, format, isExample);
       old.forEach((preview) => URL.revokeObjectURL(preview.url));
-      setStatus(isExample ? "Ces images sont un exemple. Elles prennent tes chiffres dès que tu remplis une ligne." : '');
+      setStatus(isExample ? "Ces images sont un exemple, elles changent dès que tu remplis une ligne." : '');
     } catch (error) {
       console.error(error);
-      setStatus("Ton navigateur n'a pas réussi à dessiner les images. Essaie avec une version récente de Safari, Chrome ou Firefox.");
+      setStatus("Les images ne se dessinent pas dans ce navigateur. Essaie avec Safari, Chrome ou Firefox à jour.");
     }
   }
 
@@ -591,15 +628,30 @@ const lists = [
   const isEmpty = (data: WrappedData) =>
     !data.total && !mergeRows(data.films).length && !mergeRows(data.cameras).length;
 
+  /** Signale ce qui donnerait une image fausse ou en moins, sans rien bloquer. */
+  function showChecks(data: WrappedData) {
+    const listed = sum(mergeRows(data.films));
+    const total = data.total ?? listed;
+    let text = '';
+    if (total < listed) text = `Ton total est plus petit que ta liste, qui compte ${listed} pellicules.`;
+    else if (total && (data.ongoing ?? 0) > total) text = 'Tu as plus de pellicules en cours que de pellicules au total.';
+    // Un texte réécrit à l'identique serait relu par les lecteurs d'écran.
+    if (check.textContent !== text) check.textContent = text;
+    check.hidden = !text;
+    noTop.hidden = !listed || buildScreens(data).some((screen) => screen.id === 'les-plus-utilisees');
+  }
+
   /** `delay` attend la fin d'une frappe ; sans lui, l'image suit en direct. */
   function update(delay = 0) {
     const data = read();
     save(KEY, { ...data, films: data.films.filter((row) => row.name.trim()), cameras: data.cameras.filter((row) => row.name.trim()) });
     totalInput.placeholder = String(sum(mergeRows(data.films)) || '');
-    clearButton.hidden = isEmpty(data);
+    saved.hidden = isEmpty(data);
+    showChecks(data);
     // Les images affichées ne correspondent plus à la saisie.
     isStale = true;
     saveButton.disabled = true;
+    screenList.querySelectorAll<HTMLButtonElement>('.screen__save').forEach((button) => (button.disabled = true));
     clearTimeout(timer);
     timer = window.setTimeout(draw, delay);
   }
@@ -612,7 +664,7 @@ const lists = [
     saveFiles(previews.map((preview) => preview.file), `wrapped-${year}-${currentFormat()}.zip`);
   });
   clearButton.addEventListener('click', () => {
-    if (!confirm('Effacer toute ta saisie ?')) return;
+    if (!confirm('Tout effacer ?')) return;
     fill({ year: Number(yearSelect.value), backgrounds });
     update();
   });
