@@ -1,6 +1,10 @@
 # Autres projets, affichés en liste sur l'accueil, triés par `order`.
-# Liste vide : le bloc « Projets » est masqué. Décommente les entrées à garder.
-[]
+# Liste vide ([]) : le bloc « Projets » est masqué. Décommente les entrées à garder.
+- id: wrapped
+  order: 1
+  name: "Wrapped argentique"
+  hint: "bilan de l'année"
+  url: "https://benjamin.leveque.me/wrapped/"
 # - id: film-vault
 #   order: 1
 #   name: "My Film Vault"
